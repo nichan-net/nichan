@@ -806,6 +806,18 @@ function nichan_plain_text($text, $max = 200) {
 	return $t;
 }
 
+function nichan_deleted_file_image($actor, $config) {
+	$english = strpos($config['locale'], 'en') === 0;
+	if ($actor === 'mod' || $actor === 'user') {
+		$alt = $actor === 'mod'
+			? ($english ? 'File deleted by a moderator' : 'Файл видалено модератором')
+			: ($english ? 'File deleted by the author' : 'Файл видалено автором');
+		return array('src' => $config['dir']['static'] . 'file-deleted-' . $actor . ($english ? '-en.png' : '.png'), 'alt' => $alt);
+	}
+	// Older posts only recorded that the file was deleted.
+	return array('src' => null, 'alt' => $english ? 'File deleted' : 'Файл видалено');
+}
+
 // Keep the original URL directory so relative references inside stylesheets still work.
 function nichan_asset($path) {
 	global $config;

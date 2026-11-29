@@ -93,6 +93,11 @@ class Api {
 		// nichan: where the file and its thumbnail are, from the site's root (the thumbnail's type is not always the file's)
 		if ($file->file === 'deleted') {
 			$apiPost['filedeleted'] = 1;
+			$actor = $file->deleted_by ?? null;
+			if ($actor === 'mod' || $actor === 'user') {
+				$apiPost['deleted_by'] = $actor;
+				$apiPost['thumb_path'] = nichan_deleted_file_image($actor, $this->config)['src'];
+			}
 			return;
 		}
 		$apiPost['file_path'] = $this->config['root'] . $board['dir'] . $this->config['dir']['img'] . $file->file;
@@ -157,12 +162,12 @@ class Api {
 		// Handle files
 		// Note: 4chan only supports one file, so only the first file is taken into account for 4chan-compatible API.
 		if (isset($post->files) && $post->files && !$threadsPage) {
-			$file = $post->files[0];
-			$this->translateFile($file, $post, $apiPost);
+			if (!empty($post->files[0]->file))
+				$this->translateFile($post->files[0], $post, $apiPost);
 			if (sizeof($post->files) > 1) {
 				$extra_files = array();
 				foreach ($post->files as $i => $f) {
-					if ($i == 0) continue;
+					if ($i == 0 || empty($f->file)) continue;
 				
 					$extra_file = array();
 					$this->translateFile($f, $post, $extra_file);

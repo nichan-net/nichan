@@ -3,9 +3,10 @@
     {% else %}
     <div class="files">
     {% for file in post.files %}
-        <div class="file{% if post.num_files > 1 %} multifile" style="width:{{ file.thumbwidth + 40 }}px"{% else %}"{% endif %}>
+    {% if file.file %}
+        <div class="file{% if post.num_files > 1 %} multifile" style="width:{{ file.file == 'deleted' ? 180 : file.thumbwidth + 40 }}px"{% else %}"{% endif %}>
 	{% if file.file == 'deleted' %}
-		<img class="post-image deleted" src="{{ config.root }}{{ config.image_deleted }}" alt="" />
+		{% include 'post/deleted_file.html' %}
 	{% else %}
 		<p class="fileinfo">File: <a href="{{ config.uri_img }}{{ file.file }}">{{ file.file }}</a> <span class="unimportant">
 		(
@@ -35,6 +36,7 @@
 	{% include "post/image.html" with {'post':file} %}
 	{% endif %}
 </div>
+    {% endif %}
     {% endfor %}
 </div>
     {% endif %}

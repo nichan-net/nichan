@@ -1343,6 +1343,8 @@ function mod_nichan_ban_file($boardName, $postID, $fileIndex) {
 				deletePost($id, false);
 			else
 				deleteFile($id, false, $index);
+			buildIndex();
+			rebuildThemes('post-delete', $uri);
 			$done++;
 		}
 		rebuild_batch_end();

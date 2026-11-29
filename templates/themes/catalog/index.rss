@@ -12,7 +12,7 @@
 		<guid>{{ config.root }}{{ board.uri }}/res/{{ post.id }}.html</guid>
 		<comments>{{ config.root }}{{ board.uri }}/res/{{ post.id }}.html</comments>
 		<pubDate>{{ post.pubdate }}</pubDate>
-		<description><![CDATA[ <a href='{{ config.root }}{{ board.uri }}/res/{{ post.id }}.html' target=_blank><img style='float:left;margin:8px' border=0 src='{% if not config.uri_thumb %}{{ config.root }}{% endif %}{{ post.file }}'></a> {{ post.body }} ]]></description>
+		<description><![CDATA[ {% if post.thumb %}<a href='{{ config.root }}{{ board.uri }}/res/{{ post.id }}.html' target=_blank><img style='float:left;margin:8px' border=0 src='{{ post.thumb|e }}'></a> {% endif %}{{ post.body }} ]]></description>
 	</item>
 	{% endfor %}
 </channel>

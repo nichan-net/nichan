@@ -60,9 +60,15 @@
 			while ($post = $query->fetch(PDO::FETCH_ASSOC)) {
 				$post['link'] = $config['root'] . $board['dir'] . $config['dir']['res'] . link_for($post);
 				$post['thumb'] = null;
+				$deleted_thumb = null;
 				foreach ((array)json_decode((string)$post['files']) as $file) {
-					if (!is_object($file) || !isset($file->file) || $file->file == 'deleted')
+					if (empty($file->file))
 						continue;
+					if ($file->file === 'deleted') {
+						if ($deleted_thumb === null)
+							$deleted_thumb = nichan_deleted_file_image($file->deleted_by ?? null, $config)['src'];
+						continue;
+					}
 					if (isset($file->thumb) && $file->thumb == 'spoiler')
 						$post['thumb'] = $config['root'] . $config['spoiler_image'];
 					elseif (isset($file->thumb) && $file->thumb != 'file' && $file->thumb != '')
@@ -73,9 +79,10 @@
 				// old threads with a YouTube video instead of a picture: its preview
 				if (!$post['thumb'] && $post['embed'] && preg_match('~^https?://(?:\w+\.)?(?:youtube\.com/watch\?v=|youtu\.be/)([a-zA-Z0-9_-]{10,11})~', $post['embed'], $m))
 					$post['thumb'] = 'https://i.ytimg.com/vi/' . $m[1] . '/mqdefault.jpg';
+				if (!$post['thumb'])
+					$post['thumb'] = $deleted_thumb;
 				$post['snippet'] = nichan_plain_text($post['body_nomarkup'], 160);
 				$post['pubdate'] = date('r', $post['time']);
-				$post['file'] = $post['thumb'] ? $post['thumb'] : $config['root'] . $config['image_deleted'];
 				$threads[] = $post;
 			}
 

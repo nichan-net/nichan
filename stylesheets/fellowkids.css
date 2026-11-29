@@ -541,10 +541,6 @@ header .subtitle p {
   padding: 11px !important;
 }
 
-.thread .post-image.deleted {
-  padding: 50px 10px !important;
-}
-
 .thread .highlighted {
   background: none !important;
 }

@@ -4,7 +4,10 @@
 		<fieldset style="margin-bottom:14px">
 			<legend>Дописи й нитки</legend>
 			<p><label>Кількість записів у кожній стрічці <input type="number" name="posts" value="{{ s.posts }}" min="0" max="200" style="width:5em"></label></p>
-			<p><label><input type="checkbox" name="images_spoilers" value="1"{% if s.images_spoilers %} checked{% endif %}> показувати вкладення під спойлером як картинку спойлера</label></p>
+		</fieldset>
+		<fieldset style="margin-bottom:14px">
+			<legend>Найновіші зображення на старій головній</legend>
+			<p><label><input type="checkbox" name="images_spoilers" value="1"{% if s.images_spoilers %} checked{% endif %}> Включати в галерею файли під спойлером і показувати для них картинку «Спойлер»</label></p>
 		</fieldset>
 		<fieldset style="margin-bottom:14px">
 			<legend>Популярні нитки</legend>

@@ -1,0 +1,6 @@
+{% set placeholder = nichan_deleted_file_image(file.deleted_by|default(null), config) %}
+{% if placeholder.src %}
+	<img class="post-image deleted" src="{{ placeholder.src|e }}" alt="{{ placeholder.alt|e }}" width="140" height="140" />
+{% else %}
+	<span class="unimportant">{{ placeholder.alt|e }}</span>
+{% endif %}

@@ -255,8 +255,6 @@ function loadConfig() {
 			$config['image_locked'] = $config['dir']['static'] . 'locked.gif';
 		if (!isset($config['image_bumplocked']))
 			$config['image_bumplocked'] = $config['dir']['static'] . 'sage.gif';
-		if (!isset($config['image_deleted']))
-			$config['image_deleted'] = $config['dir']['static'] . 'deleted.png';
 
 		if (isset($board['dir'])) {
 			if (!isset($config['uri_thumb']))
@@ -1213,9 +1211,9 @@ function bumpThread($id) {
 
 // Both run inside a rebuild batch: a deleted post can be cited from many posts in the same
 // thread, and each citing post used to rebuild that thread page again.
-function deleteFile($id, $remove_entirely_if_already=true, $file=null) {
+function deleteFile($id, $remove_entirely_if_already=true, $file=null, $deleted_by='mod') {
 	rebuild_batch_begin();
-	$result = deleteFile_now($id, $remove_entirely_if_already, $file);
+	$result = deleteFile_now($id, $remove_entirely_if_already, $file, $deleted_by);
 	rebuild_batch_end();
 	return $result;
 }
@@ -1228,49 +1226,48 @@ function deletePost($id, $error_if_doesnt_exist=true, $rebuild_after=true) {
 }
 
 // Remove file from post
-function deleteFile_now($id, $remove_entirely_if_already=true, $file=null) {
+function deleteFile_now($id, $remove_entirely_if_already, $file, $deleted_by) {
 	global $board, $config;
 
-	$query = prepare(sprintf("SELECT `thread`, `files`, `num_files` FROM ``posts_%s`` WHERE `id` = :id LIMIT 1", $board['uri']));
+	$query = prepare(sprintf("SELECT `thread`, `files` FROM ``posts_%s`` WHERE `id` = :id LIMIT 1", $board['uri']));
 	$query->bindValue(':id', $id, PDO::PARAM_INT);
 	$query->execute() or error(db_error($query));
 	if (!$post = $query->fetch(PDO::FETCH_ASSOC))
 		error($config['error']['invalidpost']);
-	$files = json_decode($post['files']);
-	$file_to_delete = $file !== false ? $files[(int)$file] : (object)array('file' => false);
+	$files = json_decode((string)$post['files']);
+	if (!$files) error(_('That post has no files.'));
 
-	if (empty($files[0])) error(_('That post has no files.'));
-
-	if ($files[0]->file == 'deleted' && $post['num_files'] == 1 && !$post['thread'])
-		return; // Can't delete OP's image completely.
-
-	$query = prepare(sprintf("UPDATE ``posts_%s`` SET `files` = :file WHERE `id` = :id", $board['uri']));
-	if (($file && $file_to_delete->file == 'deleted') && $remove_entirely_if_already) {
-		// Already deleted; remove file fully
-		$files[$file] = null;
-	} else {
-		foreach ($files as $i => $f) {
-			// Entries of files removed entirely are stored as null.
-			if (!is_object($f))
-				continue;
-			if (($file !== false && $i == $file) || $file === null) {
-				// Delete thumbnail
-				if (isset ($f->thumb) && $f->thumb) {
-					file_unlink($board['dir'] . $config['dir']['thumb'] . $f->thumb);
-					unset($files[$i]->thumb);
-				}
-
-				// Delete file
-				file_unlink($board['dir'] . $config['dir']['img'] . $f->file);
-				$files[$i]->file = 'deleted';
-			}
+	$paths = array();
+	foreach ($files as $i => $attachment) {
+		if (empty($attachment->file) || ($file !== null && ($file === false || $i !== (int)$file)))
+			continue;
+		if ($attachment->file === 'deleted') {
+			// Only an explicit second removal can erase a secondary file slot.
+			if ($file !== null && $i > 0 && $remove_entirely_if_already)
+				$files[$i] = null;
+			continue;
 		}
+		if (!empty($attachment->thumb) && !in_array($attachment->thumb, array('file', 'spoiler'), true))
+			$paths[] = $board['dir'] . $config['dir']['thumb'] . $attachment->thumb;
+		$paths[] = $board['dir'] . $config['dir']['img'] . $attachment->file;
+		unset($attachment->thumb);
+		$attachment->file = 'deleted';
+		$attachment->deleted_by = $deleted_by;
 	}
+	$updated = json_encode($files);
+	if ($updated === $post['files']) return;
 
-	$query->bindValue(':file', json_encode($files), PDO::PARAM_STR);
-
-	$query->bindValue(':id', $id, PDO::PARAM_INT);
-	$query->execute() or error(db_error($query));
+	// A concurrent edit or deletion must not overwrite another file's marker.
+	$query = prepare(sprintf("UPDATE ``posts_%s`` SET `files` = :files WHERE `id` = :id AND BINARY `files` = :previous", $board['uri']));
+	$query->execute(array(':files' => $updated, ':id' => $id, ':previous' => $post['files'])) or error(db_error($query));
+	if (!$query->rowCount()) {
+		http_response_code(409);
+		error(strpos($config['locale'], 'en') === 0 ? 'The attachments changed. Reload the page and try again.' : 'Вкладення змінилися. Оновіть сторінку і спробуйте ще раз.');
+	}
+	foreach ($paths as $path) {
+		file_unlink($path);
+		nichan_cf_queue_media($path);
+	}
 
 	if ($post['thread'])
 		buildThread($post['thread']);

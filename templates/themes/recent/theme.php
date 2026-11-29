@@ -67,7 +67,7 @@
 	}
 
 	// Called with the attachment's board open, so its thumbnail directory and file icons apply.
-	function recent_attachment_thumbs($files, $show_spoilers) {
+	function recent_attachment_thumbs($files) {
 		global $config;
 		$thumbs = array();
 		$attachments = json_decode((string)$files, true);
@@ -77,7 +77,6 @@
 			$thumb = $attachment['thumb'] ?? '';
 			if ($thumb === 'deleted') continue;
 			if ($thumb === 'spoiler') {
-				if (!$show_spoilers) continue;
 				$thumbs[] = $config['root'] . $config['spoiler_image'];
 			} elseif (recent_is_image_thumb($thumb)) {
 				$thumbs[] = $config['uri_thumb'] . $thumb;
@@ -241,11 +240,11 @@
 					$recent_posts[$i]['board_name'] = $board['name'];
 					$thread = array('id' => $post['thread'] ?: $post['id'], 'slug' => (string)$post['thread_slug']);
 					$recent_posts[$i]['link'] = $prefix . link_for($thread) . '#' . $post['id'];
-					$recent_posts[$i]['thumbs'] = recent_attachment_thumbs($recent_posts[$i]['files'], $front['images_spoilers']);
+					$recent_posts[$i]['thumbs'] = recent_attachment_thumbs($recent_posts[$i]['files']);
 				}
 				foreach ($threads_by_board[$uri] ?? array() as $i) {
 					$threads[$i]['link'] = $prefix . link_for($threads[$i]);
-					$threads[$i]['thumbs'] = recent_attachment_thumbs($threads[$i]['files'], $front['images_spoilers']);
+					$threads[$i]['thumbs'] = recent_attachment_thumbs($threads[$i]['files']);
 				}
 				foreach ($images_by_board[$uri] ?? array() as $i) {
 					$image = $images[$i];

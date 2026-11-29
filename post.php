@@ -79,7 +79,7 @@ if (isset($_POST['delete'])) {
 			
 			if (isset($_POST['file'])) {
 				// Delete just the file
-				deleteFile($id);
+				deleteFile($id, true, null, 'user');
 				modLog("User deleted file from his own post #$id");
 			} else {
 				// Delete entire post
