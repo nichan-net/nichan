@@ -50,7 +50,7 @@
 				{% endif %}
 				{{ antibot.html() }}
 				{% if not (not (config.field_disable_subject or (id and config.field_disable_reply_subject)) or (mod and post.mod|hasPermission(config.mod.bypass_field_disable, board.uri))) %}
-				<input accesskey="s" style="margin-left:2px;" type="submit" name="post" value="{% if id %}{{ config.button_reply }}{% else %}{{ config.button_newtopic }}{% endif %}" />{% if config.spoiler_images %}<div id="spoilercontainer"> <input id="spoiler" name="spoiler" type="checkbox"> <label for="spoiler">{{ config.locale starts with 'en' ? 'Spoiler Image' : 'Спойлер' }}</label></div>{% endif %}
+				<input accesskey="s" style="margin-left:2px;" type="submit" name="post" value="{% if id %}{{ config.button_reply }}{% else %}{{ config.button_newtopic }}{% endif %}" />
 				{% endif %}
 				{{ antibot.html() }}
 			</td>
@@ -63,7 +63,6 @@
 			<td>
 				<input style="float:left;" type="text" name="subject" size="25" maxlength="100" autocomplete="off">
 				<input accesskey="s" style="margin-left:2px;" type="submit" name="post" value="{% if id %}{{ config.button_reply }}{% else %}{{ config.button_newtopic }}{% endif %}" />
-				<input id="spoiler" name="spoiler" type="checkbox"><label for="spoiler">{{ config.locale starts with 'en' ? 'Spoiler Image' : 'Спойлер' }}</label>
 			</td>
 		</tr>
 		{% endif %}
@@ -87,7 +86,6 @@
 				{% if not (not (config.field_disable_subject or (id and config.field_disable_reply_subject)) or (mod and post.mod|hasPermission(config.mod.bypass_field_disable, board.uri))) %}
 				{% if not (not config.field_disable_email or (mod and post.mod|hasPermission(config.mod.bypass_field_disable, board.uri))) %}
 				<input accesskey="s" style="margin-left:2px;" type="submit" name="post" value="{% if id %}{{ config.button_reply }}{% else %}{{ config.button_newtopic }}{% endif %}" />
-				<input id="spoiler" name="spoiler" type="checkbox"><label for="spoiler">{{ config.locale starts with 'en' ? 'Spoiler Image' : 'Спойлер' }}</label>
 				{% endif %}
 				{% endif %}
 			</td>
@@ -124,6 +122,7 @@
 			</th>
 			<td>
 				<input type="file" name="file" id="upload_file">
+				{% if config.spoiler_images %}<label class="file-spoiler"><input type="checkbox" name="spoiler_files[]" value="file"> {{ config.locale starts with 'en' ? 'Spoiler' : 'Спойлер' }}</label>{% endif %}
 
 				<script type="text/javascript">if (typeof init_file_selector !== 'undefined') init_file_selector({{ config.max_images }});</script>
 

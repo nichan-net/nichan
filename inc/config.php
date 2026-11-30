@@ -306,6 +306,7 @@
 		'nichan_fate',
 		'nichan_sticker',
 		'spoiler',
+		'spoiler_files',
 		'page',
 		'file_url',
 		'json_response',
@@ -987,7 +988,7 @@
 	// $config['uri_stylesheets'] = 'http://static.example.org/stylesheets/';
 
 	// The default stylesheet to use.
-	$config['default_stylesheet'] = array('neon', $config['stylesheets']['neon']);
+	$config['default_stylesheet'] = array('nichan', $config['stylesheets']['nichan']);
 
 	// Make stylesheet selections board-specific.
 	$config['stylesheets_board'] = false;

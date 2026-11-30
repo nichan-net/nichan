@@ -476,6 +476,37 @@ img.board_image.nichan-banner { width: 300px; max-width: calc(100% - 16px); heig
 .nichan-file-muted .post-image:not(:hover) { opacity: 0.03; }
 .nichan-file-mute { text-decoration: none; margin-right: 4px; opacity: .75; }
 .nichan-file-mute:hover { opacity: 1; }
+.fileinfo .nichan-edit-image {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 10px;
+	height: 10px;
+	margin: 0 0 0 3px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: 10px/1 sans-serif;
+	cursor: pointer;
+}
+#upload .file-spoiler {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+#upload .file-spoiler input[type="checkbox"] {
+	margin: 0;
+	position: static;
+}
+.dropzone .file-spoiler {
+	margin-inline: 4px;
+	vertical-align: bottom;
+	position: relative;
+	bottom: 12px;
+}
 
 /* the ban page: the warning above the appeal form */
 .nichan-appeal-warn { padding: 6px 10px; border-left: 3px solid #c90; background: rgba(204, 153, 0, .12); }

@@ -425,6 +425,8 @@ case 'post':
 	// the post form's fields, nothing else (no staff fields: the app posts as a visitor)
 	$in = $_POST;
 	$_POST = array('post' => '1', 'json_response' => '1');
+	if (isset($in['spoiler_files']) && is_array($in['spoiler_files']))
+		$_POST['spoiler_files'] = $in['spoiler_files'];
 	foreach (array('board', 'thread', 'name', 'email', 'subject', 'body', 'password', 'spoiler', 'no_country', 'user_flag',
 		'nichan_fate', 'nichan_opmark', 'nichan_sticker') as $k)
 		if (isset($in[$k]) && is_string($in[$k]) && ($k !== 'thread' || $in[$k] !== ''))

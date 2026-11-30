@@ -69,8 +69,13 @@ $(function(){
     $("#upload_embed").hide();
     $(".add_image").hide();
     $(".dropzone-wrap").hide();
+    var labels = $('#upload td > .file-spoiler');
+    labels.hide().find('input').prop('disabled', true);
 
-    if (!keep_files) $('[id^=upload_file]').val('');
+    if (!keep_files) {
+      $('[id^=upload_file]').val('');
+      labels.find('input').prop('checked', false);
+    }
   };
 
   enable_file = function(keep_files) {
@@ -80,12 +85,14 @@ $(function(){
     $(".file_separator").show();
     $("[id^=upload_file]").show();
     $(".add_image").show();
+    if ($('#upload_file').length) $('#upload td > .file-spoiler').show().find('input').prop('disabled', false);
   };
 
   enable_url = function() {
     disable_all();
     $("#upload").show();
     $("#upload_url").show();
+    $('#upload td > .file-spoiler').first().show().find('input').prop('disabled', false);
 
     $('label[for="file_url"]').html(_("URL"));
   };
@@ -131,6 +138,7 @@ $(function(){
       });
     }
     picker.hidden = false;
+    $('#upload td > .file-spoiler').first().show().find('input').prop('disabled', false);
     button.setAttribute('aria-expanded', 'true');
     $("#upload").show();
     picker.querySelector('input').focus();
@@ -165,6 +173,7 @@ $(function(){
       openStickers(this);
     });
     $(document).on('ajax_after_post', function () {
+      $('#upload td > .file-spoiler input').prop('checked', false);
       if (picker && !picker.hidden) enable_file();
     });
     $("#upload_selection [data-nichan-draw]").on('click', function (event) {

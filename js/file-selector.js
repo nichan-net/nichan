@@ -43,33 +43,29 @@ $('<div class="dropzone-wrap" style="display: none;">'+
 	'</div>'+
 '</div>').prependTo('#upload td');
 
-var files = [];
 var postForm = $('#upload').closest('form')[0];
-if (postForm) {
-	postForm.nichanAddFile = addFile;
-	postForm.nichanClearFiles = function () {
-		files = [];
-		$(postForm).find('.file-thumbs').empty();
-	};
+if (!postForm) return;
+var $thumbs = $(postForm).find('.file-thumbs');
+var $spoiler = $('#upload_file').next('.file-spoiler');
+$spoiler.hide().find('input').prop('disabled', true);
+postForm.nichanAddFile = addFile;
+postForm.nichanClearFiles = function () {
+	$thumbs.children().each(function () { removeThumb($(this)); });
+};
+function removeThumb($row) {
+	var url = $row.data('preview-url');
+	if (url) URL.revokeObjectURL(url);
+	$row.remove();
 }
 $('#upload_file').remove();  // remove the original file selector
 $('.dropzone-wrap').css('user-select', 'none').show();  // let jquery add browser specific prefix
 
 function addFile(file) {
-	if ((postForm && postForm.querySelector('.nichan-stickers:not([hidden])')) || files.length >= max_images)
+	if (postForm.querySelector('.nichan-stickers:not([hidden])') || $thumbs.children().length >= max_images)
 		return false;
 
-	files.push(file);
 	addThumb(file);
 	return true;
-}
-
-function removeFile(file) {
-	files.splice(files.indexOf(file), 1);
-}
-
-function getThumbElement(file) {
-	return $('.tmb-container').filter(function(){return($(this).data('file-ref')==file);});
 }
 
 function addThumb(file) {
@@ -85,12 +81,17 @@ function addThumb(file) {
 			$('<div>').addClass('file-tmb'),
 			$('<div>').addClass('tmb-filename').text(fileName)
 		)
-		.appendTo('.file-thumbs');
+		.appendTo($thumbs);
 
 	var $fileThumb = $container.find('.file-tmb');
+	if ($spoiler.length && (/^(image|video)$/.test(fileType) || /^(jpg|jpeg|png|gif|webp|bmp|mp4|webm)$/.test(fileExt))) {
+		var $label = $spoiler.clone().css('display', '').insertAfter($fileThumb);
+		$label.find('input').removeAttr('name').prop({disabled: false, checked: false});
+	}
 	if (fileType == 'image') {
 		// if image file, generate thumbnail
 		var objURL = window.URL.createObjectURL(file);
+		$container.data('preview-url', objURL);
 		$fileThumb.css('background-image', 'url('+ objURL +')');
 	} else {
 		var upload = document.getElementById('upload');
@@ -104,20 +105,23 @@ function addThumb(file) {
 	}
 }
 
-$(document).on('ajax_before_post', function (e, formData) {
+function appendFiles(formData) {
 	if (formData.get('nichan_sticker')) return;
-	for (var i=0; i<max_images; i++) {
-		var key = 'file';
-		if (i > 0) key += i + 1;
-		if (typeof files[i] === 'undefined') break;
-		formData.append(key, files[i]);
-	}
-});
+	$thumbs.children().each(function (i) {
+		var key = i ? 'file' + (i + 1) : 'file';
+		formData.append(key, $(this).data('file-ref'));
+		if ($(this).find('.file-spoiler input').prop('checked')) formData.append('spoiler_files[]', key);
+	});
+}
+if ('FormDataEvent' in window) {
+	postForm.addEventListener('formdata', function (e) { appendFiles(e.formData); });
+} else {
+	$(document).on('ajax_before_post', function (e, data) { appendFiles(data); });
+}
 
 // clear file queue and UI on success
 $(document).on('ajax_after_post', function () {
-	files = [];
-	$('.file-thumbs').empty();
+	postForm.nichanClearFiles();
 });
 
 var dragCounter = 0;
@@ -147,6 +151,7 @@ var dropHandlers = {
 
 		$('.dropzone').removeClass('dragover');
 		dragCounter = 0;
+		if (document.querySelector('.paint-modal[open]')) return;
 
 		var fileList = e.originalEvent.dataTransfer.files;
 		for (var i=0; i<fileList.length; i++) {
@@ -162,14 +167,12 @@ $(document).on(dropHandlers);
 $(document).on('click', '.dropzone .remove-btn', function (e) {
 	e.stopPropagation();
 
-	var file = $(e.target).parent().data('file-ref');
-
-	getThumbElement(file).remove();
-	removeFile(file);
+	removeThumb($(this).closest('.tmb-container'));
 });
 
 $(document).on('keypress click', '.dropzone', function (e) {
 	e.stopPropagation();
+	if ($(e.target).closest('.file-spoiler').length) return;
 
 	// accept mouse click or Enter
 	if ((e.which != 1 || e.target.className != 'file-hint') &&
@@ -191,6 +194,7 @@ $(document).on('keypress click', '.dropzone', function (e) {
 });
 
 $(document).on('paste', function (e) {
+	if (document.querySelector('.paint-modal[open]')) return;
 	var clipboard = e.originalEvent.clipboardData;
 	if (typeof clipboard.items != 'undefined' && clipboard.items.length != 0) {
 		

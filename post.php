@@ -377,6 +377,8 @@ if (isset($_POST['delete'])) {
 			$_POST['subject'] = '';
 	}
 	
+	$spoilerAll = $config['spoiler_images'] && isset($_POST['spoiler']);
+	$spoilerSlots = $config['spoiler_images'] && is_array($_POST['spoiler_files'] ?? null) ? $_POST['spoiler_files'] : array();
 	$sticker = $_POST['nichan_sticker'] ?? '';
 	if ($sticker !== '') {
 		if (!nichan_is_sticker($sticker)) error($config['error']['invalidimg']);
@@ -384,7 +386,7 @@ if (isset($_POST['delete'])) {
 			if (($upload['error'] ?? null) !== UPLOAD_ERR_NO_FILE) error($config['error']['toomanyimages']);
 		}
 		if (!empty($_POST['file_url']) || isset($post['embed'])) error($config['error']['toomanyimages']);
-		$post['files'][] = nichan_sticker_attachment($sticker, $post['op'], $config['spoiler_images'] && isset($_POST['spoiler']));
+		$post['files'][] = nichan_sticker_attachment($sticker, $post['op'], $spoilerAll || in_array('file', $spoilerSlots, true));
 	}
 
 	if ($config['allow_upload_by_url'] && isset($_POST['file_url']) && !empty($_POST['file_url'])) {
@@ -564,6 +566,7 @@ if (isset($_POST['delete'])) {
 			}
 
 			if ($file['size'] && $file['tmp_name']) {
+				$file['spoiler_requested'] = $spoilerAll || in_array($key, $spoilerSlots, true);
 				$file['filename'] = urldecode($file['name']);
 				$file['extension'] = strtolower(mb_substr($file['filename'], mb_strrpos($file['filename'], '.') + 1));
 				if (isset($config['filename_func']))
@@ -747,6 +750,8 @@ if (isset($_POST['delete'])) {
 
 	if ($post['has_file'] && $sticker === '') {
 		foreach ($post['files'] as $key => &$file) {
+		$spoiler = $file['spoiler_requested'];
+		unset($file['spoiler_requested']);
 		if ($file['is_an_image']) {
 			if ($config['ie_mime_type_detection'] !== false) {
 				// Check IE MIME type detection XSS exploit
@@ -820,7 +825,7 @@ if (isset($_POST['delete'])) {
 			$file['width'] = $image->size->width;
 			$file['height'] = $image->size->height;
 			
-			if ($config['spoiler_images'] && isset($_POST['spoiler'])) {
+			if ($spoiler) {
 				$file['thumb'] = 'spoiler';
 				
 				$size = @getimagesize($config['spoiler_image']);
@@ -869,7 +874,7 @@ if (isset($_POST['delete'])) {
 			$file['thumbheight'] = $icon['height'];
 
 			// an MP4 or WebM video gets a frame as its thumbnail, when the server has ffmpeg (inc/nichan-video.php)
-			if (in_array($file['extension'], array('mp4', 'webm')) && !($config['spoiler_images'] && isset($_POST['spoiler'])) &&
+			if (in_array($file['extension'], array('mp4', 'webm')) && !$spoiler &&
 					($t = nichan_video_thumb($file['tmp_name'], $board['dir'] . $config['dir']['thumb'] . $file['file_id'] . '.webp',
 						$post['op'] ? $config['thumb_op_width'] : $config['thumb_width'], $post['op'] ? $config['thumb_op_height'] : $config['thumb_height']))) {
 				$file['thumb'] = $file['file_id'] . '.webp';

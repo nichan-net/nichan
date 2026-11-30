@@ -420,6 +420,9 @@
 
 		// The textarea also changes behind our back: citeReply(), quick reply sync, clearing after
 		// posting. Pick those changes up.
+		textarea.addEventListener('input', function () {
+			if (mode === 'visual' && textarea.value !== synced) fromTextarea();
+		});
 		setInterval(function () {
 			if (mode === 'visual' && textarea.value !== synced && document.activeElement !== visual) fromTextarea();
 		}, 400);
@@ -2688,7 +2691,7 @@
 
 	// The engine's anti-bot fields are made for one page: the index form's ones are only good for a
 	// new thread. For a reply, borrow the hidden fields of the thread's own page while the form is a reply.
-	var STANDARD_FIELDS = /^(board|thread|name|email|subject|body|password|file\d*|spoiler|json_response|post|user_flag|no_country|embed|nichan_captcha|nichan_captcha_id|nichan_capcode|nichan_opmark|nichan_fate|nichan_sticker|nichan_continues|g-recaptcha-response|mod|raw|sticky|lock|tag|page|file_url)$/;
+	var STANDARD_FIELDS = /^(board|thread|name|email|subject|body|password|file\d*|spoiler|spoiler_files\[\]|json_response|post|user_flag|no_country|embed|nichan_captcha|nichan_captcha_id|nichan_capcode|nichan_opmark|nichan_fate|nichan_sticker|nichan_continues|g-recaptcha-response|mod|raw|sticky|lock|tag|page|file_url)$/;
 	var antibot = null; // {thread, box, stash}
 	function antibotFields(form) {
 		return Array.prototype.filter.call(form.querySelectorAll('input[name], textarea[name], select[name]'), function (el) {
@@ -2737,10 +2740,10 @@
 		if (submit) { submit.value = submit.getAttribute('data-nichan-orig'); submit.removeAttribute('data-nichan-orig'); }
 	}
 	// "Reply" in the post menu: the form under the post, on thread pages and board index pages alike.
-	function replyTo(post) {
+	function replyTo(post, prependQuote) {
 		var id = postIdOf(post);
 		var ok = threadPageForm() ? openInline(post, id) : openInline(post, id, indexReplyForm(post));
-		if (ok) citeInto(id);
+		if (ok) citeInto(id, prependQuote);
 	}
 
 	function closeInline() {
@@ -2810,12 +2813,14 @@
 		});
 	}
 
-	function citeInto(id) {
+	function citeInto(id, prependQuote) {
 		var ta = inline && inline.form.querySelector('textarea[name="body"]');
 		if (!ta) return;
 		document.querySelectorAll('textarea#body').forEach(function (t) { if (t !== ta) t.removeAttribute('id'); });
 		ta.id = 'body';
-		if (ta.value.indexOf('>>' + id + '\n') < 0 && typeof window.citeReply === 'function') window.citeReply(id);
+		if (prependQuote) {
+			if (!new RegExp('>>' + id + '(?![0-9])').test(ta.value)) ta.value = '>>' + id + '\n' + ta.value;
+		} else if (ta.value.indexOf('>>' + id + '\n') < 0 && typeof window.citeReply === 'function') window.citeReply(id);
 		else if (ta.value.indexOf('>>' + id) < 0) ta.value += '>>' + id + '\n';
 		ta.dispatchEvent(new Event('input', { bubbles: true }));
 		var vis = inline.form.querySelector('.nichan-ed-visual');
@@ -3105,11 +3110,31 @@
 		a.title = on ? T.fileShow : T.fileHide;
 		a.innerHTML = FA ? '<i class="fa ' + (on ? 'fa-eye' : 'fa-eye-slash') + '"></i>' : (on ? '&#128065;' : '&#8856;');
 	}
-	function addFileMute(root) {
+	function addFileActions(root) {
 		var muted = mutedFiles();
+		var form = document.querySelector('form[name="post"]');
 		Array.prototype.forEach.call((root.querySelectorAll ? root : document).querySelectorAll('div.file p.fileinfo'), function (info) {
 			var file = info.closest('div.file');
-			if (info.querySelector('.nichan-file-mute') || info.closest('.nichan-preview')) return;
+			if (info.closest('.nichan-preview')) return;
+			var original = info.querySelector('a:not(.nichan-file-mute)');
+			var search = info.querySelector('a[href^="https://imgops.com/"]');
+			var thread = file.closest('.thread');
+			if (search && form && form.elements.board && thread && form.elements.board.value === thread.dataset.board &&
+				window.nichanOpenPaint && original && /\.(?:jpe?g|png|gif|webp|bmp)$/i.test(original.pathname) && !info.querySelector('.nichan-edit-image')) {
+				var button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'nichan-edit-image';
+				button.title = EN ? 'Edit image' : 'Редагувати';
+				button.setAttribute('aria-label', button.title);
+				button.setAttribute('aria-haspopup', 'dialog');
+				button.innerHTML = FA ? '<i class="fa fa-pencil" aria-hidden="true"></i>' : '✎';
+				search.after(button);
+				button.addEventListener('click', function () {
+					var post = file.closest('div.post') || thread.querySelector('div.post.op');
+					if (post) window.nichanOpenPaint(button, original.href, function () { replyTo(post, true); });
+				});
+			}
+			if (info.querySelector('.nichan-file-mute')) return;
 			var a = document.createElement('a');
 			a.href = 'javascript:void(0)';
 			a.className = 'nichan-file-mute';
@@ -3245,7 +3270,7 @@
 		applyFilters(root);
 		addPostTools(root);
 		addPostMenus(root);
-		addFileMute(root);
+		addFileActions(root);
 		if (document.documentElement.classList.contains('nichan-compact')) buildCompact(root);
 		embedLinks(root);
 		relabelLinks(root);
