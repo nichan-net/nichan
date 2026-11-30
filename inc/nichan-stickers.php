@@ -2,35 +2,41 @@
 defined('TINYBOARD') or exit;
 
 // Bump when replacing sticker artwork so cached posts and pickers request the updated pack.
-const NICHAN_STICKER_REVISION = 3;
+const NICHAN_STICKER_REVISION = 4;
 
 // The picker and the posting endpoint share this list. Only the filename is posted.
 function nichan_stickers() {
 	static $stickers = [
-		'sticker-01-unimpressed.webp' => 'Не вражає',
-		'sticker-02-curious.webp' => 'Цікавість',
-		'sticker-03-furious.webp' => 'Лють',
-		'sticker-04-shy.webp' => 'Сором’язливість',
-		'sticker-05-awkward.webp' => 'Ніяковість',
-		'sticker-06-at-computer.webp' => 'За комп’ютером',
-		'sticker-07-facepalm.webp' => 'Рука до обличчя',
-		'sticker-08-coffee.webp' => 'Кава',
-		'sticker-09-dialogue-pointing.webp' => 'Показує пальцем',
+		'sticker-01-owari-no-seraph.webp' => 'Owari no Seraph',
+		'sticker-02-youmu-konpaku.webp' => 'Youmu Konpaku',
+		'sticker-03-cirno.webp' => 'Cirno',
+		'sticker-04-sen-to-man.webp' => 'Sen to Man',
+		'sticker-05-chitose.webp' => 'Chitose',
+		'sticker-06-reaction.webp' => 'Реакція',
+		'sticker-07-suiseiseki.webp' => 'Suiseiseki',
+		'sticker-08-fry.webp' => 'Fry',
+		'sticker-09-captain.webp' => 'Captain',
 		'sticker-10-blank-stare.webp' => 'Порожній погляд',
-		'sticker-11-leaning-back.webp' => 'Відкинувся назад',
-		'sticker-12-cheek-in-hand.webp' => 'Підперла щоку',
-		'sticker-13-little-smirk.webp' => 'Усмішка',
-		'sticker-14-side-glance.webp' => 'Погляд убік',
-		'sticker-15-suspicious-squint.webp' => 'Підозра',
-		'sticker-16-bewildered-toast.webp' => 'Розгублений тост',
-		'sticker-17-peering-at-pages.webp' => 'За читанням',
+		'sticker-11-haruhi.webp' => 'Haruhi Suzumiya',
+		'sticker-12-haruhi-sad.webp' => 'Сумна Харухі',
+		'sticker-13-ariel.webp' => 'Ariel',
+		'sticker-14-foreman.webp' => 'Foreman',
+		'sticker-15-sus-fry.webp' => 'Sus Fry',
+		'sticker-16-gentelman-fry.webp' => 'Gentleman Fry',
+		'sticker-17-wtf-reading.webp' => 'WTF am I reading',
 		'sticker-18-thumbs-up.webp' => 'Палець угору',
 		'sticker-19-cigarette.webp' => 'Із цигаркою',
-		'sticker-20-squatting.webp' => 'Навпочіпки',
-		'sticker-21-over-the-glasses.webp' => 'Погляд поверх окулярів',
+		'sticker-20-hopota.webp' => 'гопота',
+		'sticker-21-no-country.webp' => 'No Country for Old Men',
 		'sticker-22-leaning-back.webp' => 'Відхилилася назад',
 		'sticker-23-keyboard-fury.webp' => 'Лють за клавіатурою',
-		'sticker-24-monocle-and-bottle.webp' => 'Монокль і пляшка',
+		'sticker-24-elite.webp' => 'Еліта',
+		'sticker-25-kimoi-girls.webp' => 'Kimoi Girls',
+		'sticker-26-risitas.webp' => 'El Risitas',
+		'sticker-27-yuri-yuri.webp' => 'Yuri-Yuri',
+		'sticker-28-k-on-yui.webp' => 'Yui',
+		'sticker-29-higurashi.webp' => 'Rena',
+		'sticker-30-k-on-mio.webp' => 'Mio',
 	];
 	return $stickers;
 }

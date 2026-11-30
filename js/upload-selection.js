@@ -113,7 +113,10 @@ $(function(){
       var revision = picker.dataset.revision ? '?v=' + picker.dataset.revision : '';
       Object.keys(catalog).forEach(function (filename) {
         var original = picker.dataset.base + filename + revision;
-        var title = en ? filename.replace(/^sticker-\d+-|\.webp$/g, '').replace(/-/g, ' ') : catalog[filename];
+        var title = catalog[filename];
+        if (en && /[\u0400-\u04ff]/.test(title)) {
+          title = filename.replace(/^sticker-\d+-|\.webp$/g, '').replace(/-/g, ' ');
+        }
         var label = document.createElement('label');
         var radio = document.createElement('input');
         var img = document.createElement('img');
