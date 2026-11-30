@@ -2021,9 +2021,20 @@ function markup_url($matches) {
 
 	$markup_urls[] = $url;
 
+	$text = $url;
+	if (strpos($url, '%') !== false && preg_match('~^(https?://[^/?#]+)([/?#].*)$~iD', $url, $url_parts)) {
+		// Decode Cyrillic in the displayed path, query and fragment. Keep the authority and href verbatim.
+		$text = $url_parts[1] . preg_replace_callback('~%[c-f][0-9a-f](?:%[89ab][0-9a-f]){1,3}~i', static function ($encoded) {
+			$char = rawurldecode($encoded[0]);
+			return preg_match('~^[\p{Cyrillic}\x{02BC}\x{2019}\x{0301}]$~uD', $char) ? $char : $encoded[0];
+		}, $url_parts[2]);
+		if ($config['auto_unicode'] && $text !== $url)
+			$markup_urls[] = $text;
+	}
+
 	$link = (object) array(
 		'href' => $config['link_prefix'] . $url,
-		'text' => $url,
+		'text' => $text,
 		'rel' => 'nofollow',
 		'target' => '_blank',
 	);
