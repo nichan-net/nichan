@@ -2,7 +2,7 @@
 defined('TINYBOARD') or exit;
 
 // Bump when replacing sticker artwork so cached posts and pickers request the updated pack.
-const NICHAN_STICKER_REVISION = 2;
+const NICHAN_STICKER_REVISION = 3;
 
 // The picker and the posting endpoint share this list. Only the filename is posted.
 function nichan_stickers() {
