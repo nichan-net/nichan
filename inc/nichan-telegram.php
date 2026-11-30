@@ -186,7 +186,7 @@ function nichan_telegram_report_new($report_id, $board_uri, $post_id, $reason, $
 			continue;
 		$ext = strtolower(pathinfo($f['file'], PATHINFO_EXTENSION));
 		$types[] = $ext;
-		$path = sprintf($config['board_path'], $board_uri) . $config['dir']['img'] . $f['file'];
+		$path = (nichan_is_sticker($f['file']) ? 'static/stickers/' : sprintf($config['board_path'], $board_uri) . $config['dir']['img']) . $f['file'];
 		if (!$photo && in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'webp')) && is_file($path))
 			$photo = realpath($path);
 	}

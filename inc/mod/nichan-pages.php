@@ -288,6 +288,7 @@ function nichan_merge_cross_board($originBoard, array $op, $targetBoard, $target
 	// MyISAM has no transactions: files are moved only after every post was copied successfully, and
 	// the old thread is removed only after that.
 	foreach ($to_move as $file) {
+		if (nichan_is_sticker($file['file'] ?? null)) continue;
 		if ($file['file'] !== 'deleted')
 			@rename($origin_dir . $config['dir']['img'] . $file['file'], $board['dir'] . $config['dir']['img'] . $file['file']);
 		if (isset($file['thumb']) && !in_array($file['thumb'], array('spoiler', 'deleted', 'file')))
@@ -965,26 +966,31 @@ function mod_unspoiler_image($boardName, $postID, $fileIndex) {
 	$f = $files[$fileIndex];
 	$thumb_dir = $board['dir'] . $config['dir']['thumb'];
 
-	// the thumbnail was deleted when the file was spoilered: make a new one from the file
-	$src = $board['dir'] . $config['dir']['img'] . $f->file;
-	$ext = strtolower(pathinfo($f->file, PATHINFO_EXTENSION));
-	$size = @getimagesize($src);
-	if (!is_file($src) || !$size)
-		error('Для цього файлу не вдається створити мініатюру (це не зображення або файл відсутній).');
-	require_once 'inc/image.php';
-	$thumb_ext = $config['thumb_ext'] ? $config['thumb_ext'] : $ext;
-	$name = preg_replace('/\.[^.]+$/', '', $f->file) . '.' . $thumb_ext;
-	$op = !$post['thread'];
-	$image = new Image($src, $ext, $size);
-	$thumb = $image->resize($thumb_ext,
-		$op ? $config['thumb_op_width'] : $config['thumb_width'],
-		$op ? $config['thumb_op_height'] : $config['thumb_height']);
-	$thumb->to($thumb_dir . $name);
-	$f->thumb = $name;
-	$f->thumbwidth = $thumb->width;
-	$f->thumbheight = $thumb->height;
-	$thumb->_destroy();
-	$image->destroy();
+	if (nichan_is_sticker($f->file)) {
+		$f->thumb = $f->file;
+		list($f->thumbwidth, $f->thumbheight) = nichan_sticker_thumb($f->width, $f->height, !$post['thread']);
+	} else {
+		// the thumbnail was deleted when the file was spoilered: make a new one from the file
+		$src = $board['dir'] . $config['dir']['img'] . $f->file;
+		$ext = strtolower(pathinfo($f->file, PATHINFO_EXTENSION));
+		$size = @getimagesize($src);
+		if (!is_file($src) || !$size)
+			error('Для цього файлу не вдається створити мініатюру (це не зображення або файл відсутній).');
+		require_once 'inc/image.php';
+		$thumb_ext = $config['thumb_ext'] ? $config['thumb_ext'] : $ext;
+		$name = preg_replace('/\.[^.]+$/', '', $f->file) . '.' . $thumb_ext;
+		$op = !$post['thread'];
+		$image = new Image($src, $ext, $size);
+		$thumb = $image->resize($thumb_ext,
+			$op ? $config['thumb_op_width'] : $config['thumb_width'],
+			$op ? $config['thumb_op_height'] : $config['thumb_height']);
+		$thumb->to($thumb_dir . $name);
+		$f->thumb = $name;
+		$f->thumbwidth = $thumb->width;
+		$f->thumbheight = $thumb->height;
+		$thumb->_destroy();
+		$image->destroy();
+	}
 
 	$query = prepare(sprintf('UPDATE ``posts_%s`` SET `files` = :files WHERE `id` = :id', $boardName));
 	$query->bindValue(':files', json_encode($files));
@@ -1327,7 +1333,7 @@ function mod_nichan_ban_file($boardName, $postID, $fileIndex) {
 	$origin = sprintf('/%s/%d', $boardName, $postID);
 
 	if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-		$dhash = nichan_dhash($board['dir'] . $config['dir']['img'] . $file['file']);
+		$dhash = nichan_dhash((nichan_is_sticker($file['file']) ? 'static/stickers/' : $board['dir'] . $config['dir']['img']) . $file['file']);
 		nichan_ban_file_add($md5, $dhash, trim(isset($_POST['reason']) ? (string)$_POST['reason'] : ''), $origin, $mod['username']);
 
 		// the post itself, and with "all copies" every other post with the same file
@@ -1398,6 +1404,35 @@ function mod_nichan_banned_files() {
 		'bans' => $query->fetchAll(PDO::FETCH_ASSOC),
 		'can_unban' => $can_unban,
 		'token' => make_secure_link_token('nichan-banned-files'),
+	));
+}
+
+function mod_nichan_link_alerts() {
+	global $config;
+	if (!hasPermission($config['mod']['nichan_integration']))
+		error($config['error']['noaccess']);
+
+	$domains = nichan_link_alert_domains();
+	$message = '';
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+		if (!isset($_POST['domains']) || !is_string($_POST['domains']))
+			error($config['error']['bot']);
+		$domains = $_POST['domains'];
+		try {
+			$updated = nichan_link_alert_parse_domains($domains);
+			if ($updated !== nichan_link_alert_domains()) {
+				nichan_set_setting('link_alert_domains', $updated);
+				modLog('Оновлено білий список посилань для сповіщень про підозрілі дописи.');
+			}
+			header('Location: ?/nichan-link-alerts', true, $config['redirect_http']);
+			return;
+		} catch (InvalidArgumentException $e) {
+			$message = $e->getMessage();
+		}
+	}
+	mod_page('Білий список посилань', 'mod/nichan_link_alerts.html', array(
+		'domains' => $domains, 'validation_error' => $message,
+		'token' => make_secure_link_token('nichan-link-alerts'),
 	));
 }
 

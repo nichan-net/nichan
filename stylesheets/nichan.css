@@ -248,6 +248,8 @@ html.nichan-js .nichan-replywrap:not(.open) { display: none; }
 .nichan-saved-count { font-size: 12px; margin-left: 2px; }
 .nichan-saved-toggle.to-you .nichan-saved-count { font-weight: bold; }
 
+.dropzone .file-tmb > img.file-icon { display: block; position: relative; top: 25%; width: 50%; height: 50%; margin: 0 auto; object-fit: contain; }
+
 /* A thread's gallery: every attachment, with an in-page preview and a link back to its post. */
 .nichan-gallery { max-width: 1600px; margin: 12px auto 24px; padding: 0 8px; }
 .nichan-gallery-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; margin-bottom: 12px; border-bottom: 1px solid rgba(128, 128, 128, .4); }
@@ -259,6 +261,8 @@ html.nichan-js .nichan-replywrap:not(.open) { display: none; }
 .nichan-gallery-thumb { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; overflow: hidden; background: rgba(128, 128, 128, .08); }
 .nichan-gallery-thumb > i { font-size: 40px; opacity: .65; }
 .nichan-gallery-thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: inherit; }
+.nichan-gallery-thumb > img.file-icon { width: 50%; height: 50%; margin: auto; background: none; }
+.nichan-gallery-thumb:has(> img.file-icon) > i { visibility: hidden; }
 .nichan-gallery-badge { position: absolute; bottom: 4px; right: 4px; padding: 2px 5px; border-radius: 2px; background: rgba(0, 0, 0, .75); color: #fff; font-size: 12px; }
 .nichan-gallery-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 5px; font-size: 12px; }
 .nichan-gallery-preview { display: none; min-width: 0; border: 1px solid var(--nichan-gallery-border, rgba(128, 128, 128, .4)); border-radius: 3px; background: var(--nichan-gallery-background, rgba(128, 128, 128, .08)); }
@@ -486,7 +490,7 @@ img.board_image.nichan-banner { width: 300px; max-width: calc(100% - 16px); heig
 .nichan-cbody, .nichan-csnip { display: none; }
 html.nichan-compact div.post.op.nichan-has-cbody:not([data-nichan-full]) > div.body:not(.nichan-cbody) { display: none; }
 html.nichan-compact div.post.op.nichan-has-cbody:not([data-nichan-full]) > div.body.nichan-cbody { display: block; }
-html.nichan-compact .thread div.post.reply:not([data-nichan-full]) > .files,
+html.nichan-compact .thread div.post.reply:not([data-nichan-full]) > .files:not(.nichan-sticker-post),
 html.nichan-compact .thread div.post.reply:not([data-nichan-full]) > div.body,
 html.nichan-compact .thread div.post.reply:not([data-nichan-full]) > .nichan-replies,
 html.nichan-compact .thread div.post.reply:not([data-nichan-full]) > .nichan-fate,
@@ -525,6 +529,31 @@ html.nichan-text-scaled div.box-wrap img { zoom: calc(1 / var(--nichan-text, 1))
 	html .nichan-front > div.box-wrap .box { width: auto; float: none; margin: 0 0 14px; }
 	.nichan-front > .box-wrap > br { display: none; }
 }
+.nichan-stickers:not([hidden]) {
+	display: grid;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	gap: 4px;
+	box-sizing: border-box;
+	width: min(338px, 65vw, 100%);
+	padding: 3px;
+}
+.nichan-stickers label { position: relative; cursor: pointer; }
+.nichan-stickers input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.nichan-stickers img { display: block; box-sizing: border-box; width: 100%; aspect-ratio: 1; height: auto; object-fit: contain; border: 2px solid transparent; border-radius: 4px; }
+.nichan-stickers label:hover img, .nichan-stickers input:checked + img { border-color: currentColor; }
+.nichan-stickers input:focus-visible + img { outline: 2px solid currentColor; outline-offset: -2px; }
+.nichan-sticker-preview {
+	position: fixed;
+	z-index: 5100;
+	pointer-events: none;
+	object-fit: contain;
+	box-sizing: border-box;
+	border: 1px solid var(--nichan-gallery-border, #888);
+	border-radius: 4px;
+	background: var(--nichan-gallery-tile, Canvas);
+	box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+
 @media only screen and (min-width: 1300px) {
 	.nichan-front { grid-template-columns: var(--nichan-side) minmax(0, 1fr) var(--nichan-side); }
 	.nichan-front > .box-wrap { width: 100%; justify-self: center; }

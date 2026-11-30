@@ -2,7 +2,7 @@
 	{% if post.file|extension == 'webm' or post.file|extension == 'mp4' %}
 		{{ config.root }}player.php?v={{ config.uri_img }}{{ post.file }}&amp;t={{ post.filename|e('url') }}&amp;loop=1
 	{% else %}
-		{{ config.uri_img }}{{ post.file }}
+		{{ nichan_media_url(config.uri_img, post.file)|e }}
 	{% endif %}
 	"
 	 target="_blank"
@@ -11,15 +11,8 @@
 	{% endif %}
 >
 	{% if post.thumb|extension == 'webm' or post.thumb|extension == 'mp4' %}
-		<video autoplay class="post-image" src="{{ config.uri_thumb }}{{ post.thumb }}"
-			 poster="
-				{{ config.root }}
-				{% if config.file_icons[post.filename|extension] %}
-					{{ config.file_thumb|sprintf(config.file_icons[post.filename|extension]) }}
-				{% else %}
-					{{ config.file_thumb|sprintf(config.file_icons.default) }}
-				{% endif %}
-			"
+		<video autoplay class="post-image" src="{{ nichan_media_url(config.uri_thumb, post.thumb)|e }}"
+			 poster="{{ nichan_file_icon(post.file, config).url|e }}"
 			 style="width:{{ post.thumbwidth }}px;height:{{ post.thumbheight }}px"
 		>
 		</video>
@@ -27,19 +20,14 @@
 		<img class="post-image" loading="lazy" decoding="async" 
 			src="
 				{% if post.thumb == 'file' %}
-					{{ config.root }}
-					{% if config.file_icons[post.filename|extension] %}
-						{{ config.file_thumb|sprintf(config.file_icons[post.filename|extension]) }}
-					{% else %}
-						{{ config.file_thumb|sprintf(config.file_icons.default) }}
-					{% endif %}
+					{{ icon.url|e }}
 				{% elseif post.thumb == 'spoiler' %}
 					{{ config.root }}{{ config.spoiler_image }}
 				{% else %}
-					{{ config.uri_thumb }}{{ post.thumb }}
+					{{ nichan_media_url(config.uri_thumb, post.thumb)|e }}
 				{% endif %}
 			"
-			 style="width:{{ post.thumbwidth }}px;height:{{ post.thumbheight }}px" alt="" 
+			 {% if not icon or (icon.width and icon.height) %}style="width:{{ icon ? icon.width : post.thumbwidth }}px;height:{{ icon ? icon.height : post.thumbheight }}px"{% endif %} alt="{% if nichan_is_sticker(post.file) %}{{ config.locale starts with 'en' ? 'Sticker' : 'Стікер' }}{% endif %}"
 		/>
 	{% endif %}
 </a>

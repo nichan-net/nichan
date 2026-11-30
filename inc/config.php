@@ -304,6 +304,7 @@
 		'nichan_opmark',
 		'nichan_continues',
 		'nichan_fate',
+		'nichan_sticker',
 		'spoiler',
 		'page',
 		'file_url',
@@ -833,7 +834,7 @@
 	$config['file_icons']['flac'] = 'audio.png';
 	$config['file_icons']['ogg'] = 'audio.png';
 	$config['file_icons']['apk'] = 'apk.png';
-	// $config['file_icons']['pdf'] = 'pdf.png';
+	$config['file_icons']['pdf'] = 'pdf.png';
 	// Example: Custom thumbnail for certain file extension.
 	// $config['file_icons']['extension'] = 'some_file.png';
 

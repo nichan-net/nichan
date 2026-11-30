@@ -100,16 +100,17 @@ class Api {
 			}
 			return;
 		}
-		$apiPost['file_path'] = $this->config['root'] . $board['dir'] . $this->config['dir']['img'] . $file->file;
+		$apiPost['file_path'] = nichan_media_url($this->config['root'] . $board['dir'] . $this->config['dir']['img'], $file->file);
 		if (isset($file->thumb) && $file->thumb === 'spoiler')
 			$apiPost['spoiler'] = 1;
 		elseif (isset($file->thumb) && $file->thumb !== '' && $file->thumb !== 'file')
-			$apiPost['thumb_path'] = $this->config['root'] . $board['dir'] . $this->config['dir']['thumb'] . $file->thumb;
+			$apiPost['thumb_path'] = nichan_media_url($this->config['root'] . $board['dir'] . $this->config['dir']['thumb'], $file->thumb);
 		elseif (isset($file->thumb) && $file->thumb === 'file') {
 			// no thumbnail of its own (an archive, an app): the picture of its type, as on the site
-			$ext = strtolower(substr($file->file, strrpos($file->file, '.') + 1));
-			$apiPost['thumb_path'] = $this->config['root'] . sprintf($this->config['file_thumb'],
-				isset($this->config['file_icons'][$ext]) ? $this->config['file_icons'][$ext] : $this->config['file_icons']['default']);
+			$icon = nichan_file_icon($file->file, $this->config);
+			$apiPost['thumb_path'] = $icon['url'];
+			$apiPost['tn_w'] = $icon['width'];
+			$apiPost['tn_h'] = $icon['height'];
 			$apiPost['file_icon'] = 1;
 		}
 		$apiPost['filename'] = @substr($file->name, 0, strrpos($file->name, '.'));
@@ -132,10 +133,11 @@ class Api {
 
 		if (isset($config['poster_ids']) && $config['poster_ids']) $apiPost['id'] = poster_id($post->ip, $post->thread, $board['uri']);
 		if ($threadsPage) return $apiPost;
+		$modifiers = $post->modifiers ?? (isset($post->body_nomarkup) ? extract_modifiers($post->body_nomarkup) : array());
+		$apiPost['fate_text'] = nichan_fate_text($modifiers['nichan fate'] ?? null, $this->config['locale']);
 
 		// Handle country field
 		if (isset($post->body_nomarkup) && $this->config['country_flags']) {
-			$modifiers = extract_modifiers($post->body_nomarkup);
 			if (isset($modifiers['flag']) && isset($modifiers['flag alt']) && preg_match('/^[a-z]{2}$/', $modifiers['flag'])) {
 				$country = strtoupper($modifiers['flag']);
 				if ($country) {
@@ -147,7 +149,6 @@ class Api {
 
 		// nichan: every flag (chosen, the country, a region of Ukraine; API.md says where its picture is)
 		if (isset($post->body_nomarkup)) {
-			$modifiers = isset($modifiers) ? $modifiers : extract_modifiers($post->body_nomarkup);
 			if (!empty($modifiers['flag']) && preg_match('/^[a-z0-9_,-]+$/i', $modifiers['flag'])) {
 				$apiPost['flag'] = $modifiers['flag'];
 				if (isset($modifiers['flag alt']) && $modifiers['flag alt'] !== '')

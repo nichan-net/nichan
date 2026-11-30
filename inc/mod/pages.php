@@ -1344,6 +1344,7 @@ function mod_move_reply($originBoard, $postID) {
 			$post['files'] = json_decode($post['files'], TRUE);
 			$post['has_file'] = true;
 			foreach ($post['files'] as $i => &$file) {
+				if (nichan_is_sticker($file['file'] ?? null)) continue;
 				$file['file_path'] = sprintf($config['board_path'], $board['uri']) . $config['dir']['img'] . $file['file'];
 				if (isset($file['thumb'])) 
 				$file['thumb_path'] = sprintf($config['board_path'], $board['uri']) . $config['dir']['thumb'] . $file['thumb'];
@@ -1363,6 +1364,7 @@ function mod_move_reply($originBoard, $postID) {
 		
 		if ($post['has_file']) {
 			foreach ($post['files'] as $i => &$file) {
+				if (nichan_is_sticker($file['file'] ?? null)) continue;
 				// move the image
 				if ($file['file'] === 'deleted')
 					continue;
@@ -1459,6 +1461,7 @@ function mod_move($originBoard, $postID) {
 			$post['files'] = json_decode($post['files'], TRUE);
 			$post['has_file'] = true;
 			foreach ($post['files'] as $i => &$file) {
+				if (nichan_is_sticker($file['file'] ?? null)) continue;
 				if ($file['file'] === 'deleted') 
 					continue;
 				$file['file_path'] = sprintf($config['board_path'], $board['uri']) . $config['dir']['img'] . $file['file'];
@@ -1483,6 +1486,7 @@ function mod_move($originBoard, $postID) {
 		if ($post['has_file']) {
 			// copy image
 			foreach ($post['files'] as $i => &$file) {
+				if (nichan_is_sticker($file['file'] ?? null)) continue;
 				if ($file['file'] !== 'deleted') 
 					$clone($file['file_path'], sprintf($config['board_path'], $board['uri']) . $config['dir']['img'] . $file['file']);
 				if (isset($file['thumb']) && !in_array($file['thumb'], array('spoiler', 'deleted', 'file')))
@@ -1507,6 +1511,7 @@ function mod_move($originBoard, $postID) {
 				$post['files'] = json_decode($post['files'], TRUE);
 				$post['has_file'] = true;
 				foreach ($post['files'] as $i => &$file) {
+					if (nichan_is_sticker($file['file'] ?? null)) continue;
 					$file['file_path'] = sprintf($config['board_path'], $board['uri']) . $config['dir']['img'] . $file['file'];
 
 					if (isset($file['thumb'])) 
@@ -1549,6 +1554,7 @@ function mod_move($originBoard, $postID) {
 			if ($post['has_file']) {
 				// copy image
 				foreach ($post['files'] as $i => &$file) {
+					if (nichan_is_sticker($file['file'] ?? null)) continue;
 					if ($file['file'] === 'deleted')
 						continue;
 					@$clone($file['file_path'], sprintf($config['board_path'], $board['uri']) . $config['dir']['img'] . $file['file']);
@@ -1906,7 +1912,7 @@ function mod_spoiler_image($board, $post, $file) {
 	if (!isset($files[$file]) || !is_object($files[$file]) || $files[$file]->thumb == 'spoiler')
 		error($config['error']['invalidpost']);
 	// The thumbnail is deleted (no orphaned files); "unspoiler" makes a new one from the file.
-	if (!in_array($files[$file]->thumb, array('file', 'deleted')))
+	if (!nichan_is_sticker($files[$file]->file) && !in_array($files[$file]->thumb, array('file', 'deleted')))
 		file_unlink(sprintf($config['board_path'], $board) . $config['dir']['thumb'] . $files[$file]->thumb);
 	$files[$file]->thumb = 'spoiler';
 	$files[$file]->thumbwidth = $size_spoiler_image[0];
@@ -2500,7 +2506,7 @@ function mod_reports() {
 				continue;
 			$files[] = array('index' => $i, 'hash' => isset($f['hash']) ? $f['hash'] : '', 'ext' => strtolower(pathinfo($f['file'], PATHINFO_EXTENSION)));
 			if ($thumb === null && !empty($f['thumb']) && $f['thumb'] !== 'file')
-				$thumb = $f['thumb'] === 'spoiler' ? $config['root'] . $config['spoiler_image'] : $config['root'] . $board_dir . $config['dir']['thumb'] . $f['thumb'];
+				$thumb = $f['thumb'] === 'spoiler' ? $config['root'] . $config['spoiler_image'] : nichan_media_url($config['root'] . $board_dir . $config['dir']['thumb'], $f['thumb']);
 		}
 		$items[$key] = array(
 			'board' => $uri,

@@ -77,13 +77,11 @@
 			$thumb = $attachment['thumb'] ?? '';
 			if ($thumb === 'deleted') continue;
 			if ($thumb === 'spoiler') {
-				$thumbs[] = $config['root'] . $config['spoiler_image'];
+				$thumbs[] = array('url' => $config['root'] . $config['spoiler_image']);
 			} elseif (recent_is_image_thumb($thumb)) {
-				$thumbs[] = $config['uri_thumb'] . $thumb;
+				$thumbs[] = array('url' => nichan_media_url($config['uri_thumb'], $thumb));
 			} else {
-				$ext = strtolower(pathinfo($attachment['file'], PATHINFO_EXTENSION));
-				$icon = $config['file_icons'][$ext] ?? $config['file_icons']['default'];
-				$thumbs[] = $config['root'] . sprintf($config['file_thumb'], $icon);
+				$thumbs[] = array('url' => nichan_file_icon($attachment['file'], $config)['url'], 'file_icon' => true);
 			}
 		}
 		return $thumbs;
@@ -249,7 +247,7 @@
 				foreach ($images_by_board[$uri] ?? array() as $i) {
 					$image = $images[$i];
 					$images[$i]['link'] = $prefix . link_for($image) . '#' . $image['id'];
-					$images[$i]['src'] = $image['thumb'] === 'spoiler' ? $config['root'] . $config['spoiler_image'] : $config['uri_thumb'] . $image['thumb'];
+					$images[$i]['src'] = $image['thumb'] === 'spoiler' ? $config['root'] . $config['spoiler_image'] : nichan_media_url($config['uri_thumb'], $image['thumb']);
 				}
 			}
 			// Render the public home with site-wide language, assets and theme defaults.

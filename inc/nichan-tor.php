@@ -67,7 +67,7 @@ function nichan_tor_has_external_link($text, $site_host, $depth = 0) {
 
 function nichan_tor_post_check($fields, $uploads) {
 	global $config;
-	$blocked = !empty($fields['file_url']);
+	$blocked = !empty($fields['file_url']) || !empty($fields['nichan_sticker']);
 	foreach ($uploads as $file) {
 		if ($file['error'] !== UPLOAD_ERR_NO_FILE) $blocked = true;
 	}

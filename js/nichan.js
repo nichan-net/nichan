@@ -2688,7 +2688,7 @@
 
 	// The engine's anti-bot fields are made for one page: the index form's ones are only good for a
 	// new thread. For a reply, borrow the hidden fields of the thread's own page while the form is a reply.
-	var STANDARD_FIELDS = /^(board|thread|name|email|subject|body|password|file\d*|spoiler|json_response|post|user_flag|no_country|embed|nichan_captcha|nichan_captcha_id|nichan_capcode|nichan_opmark|nichan_fate|nichan_continues|g-recaptcha-response|mod|raw|sticky|lock|tag|page|file_url)$/;
+	var STANDARD_FIELDS = /^(board|thread|name|email|subject|body|password|file\d*|spoiler|json_response|post|user_flag|no_country|embed|nichan_captcha|nichan_captcha_id|nichan_capcode|nichan_opmark|nichan_fate|nichan_sticker|nichan_continues|g-recaptcha-response|mod|raw|sticky|lock|tag|page|file_url)$/;
 	var antibot = null; // {thread, box, stash}
 	function antibotFields(form) {
 		return Array.prototype.filter.call(form.querySelectorAll('input[name], textarea[name], select[name]'), function (el) {
@@ -3216,7 +3216,7 @@
 				return;
 			}
 			// a reply: how many files, and the start of its text
-			var files = post.querySelectorAll('div.file').length, text2 = plainText(body), at2 = cutAt(text2, REPLY_CHARS);
+			var files = post.querySelectorAll('.files:not(.nichan-sticker-post) > div.file').length, text2 = plainText(body), at2 = cutAt(text2, REPLY_CHARS);
 			var box = document.createElement('div');
 			box.className = 'nichan-csnip';
 			box.title = V.whole;

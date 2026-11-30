@@ -93,6 +93,7 @@ $pages = array(
 	'/nichan-banned-files'			=> 'secure_POST nichan_banned_files',	// list of banned files
 	'/nichan-filters'			=> 'secure_POST nichan_filters',	// flood, raids, premoderation, archive
 	'/nichan-words'				=> 'secure_POST nichan_words',	// blocked words and replacements
+	'/nichan-link-alerts'			=> 'secure_POST nichan_link_alerts',
 	'/nichan-front'				=> 'secure_POST nichan_front',	// front page settings
 	'/(\%b)/nichan-note/(\d+)'		=> 'secure_POST nichan_note',	// a moderator's note under a post
 	'/nichan-pending'			=> 'secure_POST nichan_pending',	// new threads waiting for a moderator

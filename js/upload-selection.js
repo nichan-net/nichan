@@ -16,9 +16,52 @@ $(function(){
   var enabled_file = true;
   var enabled_url = $("#upload_url").length > 0;
   var enabled_embed = $("#upload_embed").length > 0;
+  var picker = document.querySelector('#upload .nichan-stickers');
   var can_draw = typeof window.nichanOpenPaint === 'function';
+  var previewTimer, stickerPreview;
+
+  function hideStickerPreview() {
+    clearTimeout(previewTimer);
+    if (stickerPreview) {
+      stickerPreview.remove();
+      stickerPreview = null;
+    }
+  }
+
+  function showStickerPreview(label, img, original) {
+    if (!label.matches(':hover') || !picker.getClientRects().length) return;
+    var rect = label.getBoundingClientRect();
+    var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    var gap = 8;
+    var left = rect.left - gap, right = vw - rect.right - gap;
+    var above = rect.top - gap, below = vh - rect.bottom - gap;
+    var limit = Math.min(384, vw - 2 * gap, vh - 2 * gap);
+    var beside = Math.max(left, right) >= Math.min(limit + gap, Math.max(above, below));
+    var size = Math.min(limit, (beside ? Math.max(left, right) : Math.max(above, below)) - gap);
+    if (size <= 0) return;
+
+    var ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
+    var width = Math.min(size, size * ratio), height = Math.min(size, size / ratio);
+    var x = beside ? (right >= left ? rect.right + gap : rect.left - gap - width) : rect.left + (rect.width - width) / 2;
+    var y = beside ? rect.top + (rect.height - height) / 2 : (below >= above ? rect.bottom + gap : rect.top - gap - height);
+    stickerPreview = document.createElement('img');
+    stickerPreview.className = 'nichan-sticker-preview';
+    stickerPreview.alt = '';
+    stickerPreview.src = original;
+    stickerPreview.style.width = width + 'px';
+    stickerPreview.style.height = height + 'px';
+    stickerPreview.style.left = Math.max(gap, Math.min(x, vw - width - gap)) + 'px';
+    stickerPreview.style.top = Math.max(gap, Math.min(y, vh - height - gap)) + 'px';
+    document.body.appendChild(stickerPreview);
+  }
 
   var disable_all = function(keep_files) {
+    if (picker) {
+      hideStickerPreview();
+      picker.hidden = true;
+      $(picker).find('input:checked').prop('checked', false);
+      $('#upload_selection [data-nichan-stickers]').attr('aria-expanded', 'false');
+    }
     $("#upload").hide();
     $("[id^=upload_file]").hide();
     $(".file_separator").hide();
@@ -52,7 +95,48 @@ $(function(){
     $("#upload_embed").show();
   };
 
-  if (enabled_url || enabled_embed || can_draw) {
+  function openStickers(button) {
+    if (!picker.hidden) { enable_file(); return; }
+    disable_all();
+    var form = picker.closest('form');
+    if (form.nichanClearFiles) form.nichanClearFiles();
+    $(form).find('[name^=file_url]').val('');
+    if (!picker.childElementCount) {
+      var catalog = JSON.parse(picker.dataset.catalog);
+      var revision = picker.dataset.revision ? '?v=' + picker.dataset.revision : '';
+      Object.keys(catalog).forEach(function (filename) {
+        var original = picker.dataset.base + filename + revision;
+        var title = en ? filename.replace(/^sticker-\d+-|\.webp$/g, '').replace(/-/g, ' ') : catalog[filename];
+        var label = document.createElement('label');
+        var radio = document.createElement('input');
+        var img = document.createElement('img');
+        label.addEventListener('pointerenter', function (event) {
+          hideStickerPreview();
+          if (event.pointerType !== 'touch') {
+            previewTimer = setTimeout(function () { showStickerPreview(label, img, original); }, 500);
+          }
+        });
+        label.addEventListener('pointerleave', hideStickerPreview);
+        label.addEventListener('pointerdown', hideStickerPreview);
+        radio.type = 'radio';
+        radio.name = 'nichan_sticker';
+        radio.value = filename;
+        radio.setAttribute('aria-label', title);
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.src = revision ? picker.dataset.base + 'picker/' + filename + revision : original;
+        label.append(radio, img);
+        picker.appendChild(label);
+      });
+    }
+    picker.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    $("#upload").show();
+    picker.querySelector('input').focus();
+  }
+
+  if (enabled_url || enabled_embed || can_draw || picker) {
     var en = window.nichan_lang === "en"; // (English on /int/)
     $("<tr><th>"+(en ? "Select" : "Додати")+"</th><td id='upload_selection'></td></tr>").insertBefore("#upload");
     var my_html = "<a href='javascript:void(0)' onclick='enable_file(); return false;'>"+(en ? "File" : "Файл")+"</a>";
@@ -65,9 +149,27 @@ $(function(){
     if (can_draw) {
       my_html += " / <a href='#' data-nichan-draw aria-haspopup='dialog'>" + (en ? "Draw" : "Малювати") + "</a>";
     }
+    if (picker) {
+      document.addEventListener('scroll', hideStickerPreview, true);
+      window.addEventListener('resize', hideStickerPreview);
+      window.addEventListener('blur', hideStickerPreview);
+      document.addEventListener('keydown', hideStickerPreview);
+      picker.id = 'nichan-sticker-list';
+      picker.setAttribute('role', 'radiogroup');
+      picker.setAttribute('aria-label', en ? 'Stickers' : 'Стікери');
+      my_html += " / <a href='#nichan-sticker-list' data-nichan-stickers aria-controls='nichan-sticker-list' aria-expanded='false'>" + (en ? "Stickers" : "Стікери") + "</a>";
+    }
     $("#upload_selection").html(my_html);
+    $("#upload_selection [data-nichan-stickers]").on('click', function (event) {
+      event.preventDefault();
+      openStickers(this);
+    });
+    $(document).on('ajax_after_post', function () {
+      if (picker && !picker.hidden) enable_file();
+    });
     $("#upload_selection [data-nichan-draw]").on('click', function (event) {
       event.preventDefault();
+      if (picker && !picker.hidden) enable_file();
       window.nichanOpenPaint(this);
     });
 

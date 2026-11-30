@@ -359,6 +359,38 @@ function embed_html($link) {
 	return 'Embedding error.';
 }
 
+// Static file icons can be replaced after a post is published. Read each local icon once per request.
+function nichan_file_icon($filename, $config) {
+	static $assets = array();
+	$ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+	$default = $config['file_icons']['default'];
+	$icons = array_unique(array($config['file_icons'][$ext] ?? $default, $default));
+	foreach ($icons as $icon) {
+		$path = sprintf($config['file_thumb'], $icon);
+		if (!array_key_exists($path, $assets)) {
+			$local = dirname(__DIR__) . '/' . $path;
+			$size = @getimagesize($local);
+			// PNGs are cached for a month. Replacing the icon must give clients a fresh URL.
+			// Keep the full-resolution asset for high-density screens. HTML and API sizes are CSS pixels.
+			$assets[$path] = $size ? array('url' => $path . '?v=' . filemtime($local) . '-' . filesize($local),
+				'width' => (int)ceil($size[0] / 2), 'height' => (int)ceil($size[1] / 2)) : null;
+		}
+		if ($assets[$path]) {
+			$asset = $assets[$path];
+			$asset['url'] = $config['root'] . $asset['url'];
+			return $asset;
+		}
+	}
+	return array('url' => $config['root'] . $path, 'width' => 0, 'height' => 0);
+}
+
+function nichan_upload_icon_urls($config) {
+	$urls = array();
+	foreach ($config['file_icons'] as $extension => $icon)
+		$urls[$extension] = nichan_file_icon('upload.' . $extension, $config)['url'];
+	return $urls;
+}
+
 class Post {
 	public function __construct($post, $root=null, $mod=false) {
 		global $config;

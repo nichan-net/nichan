@@ -25,6 +25,7 @@ require_once 'inc/queue.php';
 require_once 'inc/polyfill.php';
 require_once 'inc/nichan-stats.php';
 require_once 'inc/nichan.php';
+require_once 'inc/nichan-stickers.php';
 require_once 'inc/nichan-faq.php';
 require_once 'inc/nichan-telegram.php';
 require_once 'inc/nichan-link-alerts.php';
@@ -1247,9 +1248,11 @@ function deleteFile_now($id, $remove_entirely_if_already, $file, $deleted_by) {
 				$files[$i] = null;
 			continue;
 		}
-		if (!empty($attachment->thumb) && !in_array($attachment->thumb, array('file', 'spoiler'), true))
-			$paths[] = $board['dir'] . $config['dir']['thumb'] . $attachment->thumb;
-		$paths[] = $board['dir'] . $config['dir']['img'] . $attachment->file;
+		if (!nichan_is_sticker($attachment->file)) {
+			if (!empty($attachment->thumb) && !in_array($attachment->thumb, array('file', 'spoiler'), true))
+				$paths[] = $board['dir'] . $config['dir']['thumb'] . $attachment->thumb;
+			$paths[] = $board['dir'] . $config['dir']['img'] . $attachment->file;
+		}
 		unset($attachment->thumb);
 		$attachment->file = 'deleted';
 		$attachment->deleted_by = $deleted_by;
@@ -1340,7 +1343,7 @@ function deletePost_now($id, $error_if_doesnt_exist=true, $rebuild_after=true) {
 		if ($post['files']) {
 			// Delete file
 			foreach (json_decode($post['files']) as $i => $f) {
-				if (is_object($f) && $f->file !== 'deleted') {
+				if (is_object($f) && $f->file !== 'deleted' && !nichan_is_sticker($f->file)) {
 					file_unlink($board['dir'] . $config['dir']['img'] . $f->file);
 					file_unlink($board['dir'] . $config['dir']['thumb'] . $f->thumb);
 				}
@@ -2797,6 +2800,7 @@ function undoImage(array $post) {
 		return;
 
 	foreach ($post['files'] as $key => $file) {
+		if (nichan_is_sticker($file['file'] ?? null)) continue;
 		if (isset($file['file_path']))
 			file_unlink($file['file_path']);
 		if (isset($file['thumb_path']))

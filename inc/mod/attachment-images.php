@@ -20,7 +20,7 @@ function nichan_mod_edit_conflict() {
 function nichan_mod_image_slots($post) {
 	$slots = array();
 	foreach ((array)json_decode($post['files'] ?? '', true) as $slot => $file) {
-		if (empty($file['file']) || !ctype_digit((string)$slot) || basename($file['file']) !== $file['file'])
+		if (empty($file['file']) || nichan_is_sticker($file['file']) || !ctype_digit((string)$slot) || basename($file['file']) !== $file['file'])
 			continue;
 		if (in_array(strtolower(pathinfo($file['file'], PATHINFO_EXTENSION)), array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'), true))
 			$slots[$slot] = $file;

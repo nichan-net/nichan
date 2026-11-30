@@ -11,7 +11,7 @@
 	{% set meta_url = config.nichan_public_url ~ (thread.link|split('#')|first) %}
 	{% set meta_thumb = thread.files.0.thumb|default('') %}
 	{% set meta_image = meta_thumb and meta_thumb != 'spoiler' and meta_thumb != 'file' and thread.files.0.file != 'deleted'
-		? config.nichan_public_url ~ config.root ~ board.dir ~ config.dir.thumb ~ meta_thumb
+		? config.nichan_public_url ~ nichan_media_url(config.root ~ board.dir ~ config.dir.thumb, meta_thumb)
 		: config.nichan_public_url ~ config.root ~ 'static/app/icon-512.png' %}
 	<meta name="description" content="{{ (meta_desc ?: meta_subject)|e }}" />
 	<link rel="canonical" href="{{ meta_url|e }}" />

@@ -310,9 +310,9 @@ function nichan_premod_list() {
 			if (empty($f['file']) || basename($f['file']) !== $f['file'])
 				continue;
 			$thumb = !empty($f['thumb']) && !in_array($f['thumb'], array('file', 'spoiler')) && basename($f['thumb']) === $f['thumb']
-				? $dir . $GLOBALS['config']['dir']['thumb'] . $f['thumb'] : null;
+				? nichan_media_url($dir . $GLOBALS['config']['dir']['thumb'], $f['thumb']) : null;
 			$row['files'][] = array(
-				'src' => $dir . $GLOBALS['config']['dir']['img'] . $f['file'],
+				'src' => nichan_media_url($dir . $GLOBALS['config']['dir']['img'], $f['file']),
 				'thumb' => $thumb,
 				'name' => isset($f['filename']) ? (string)$f['filename'] : $f['file'],
 				'size' => isset($f['size']) ? (int)$f['size'] : 0,
@@ -332,7 +332,7 @@ function nichan_premod_respond($id, $token, array $post) {
 	$thumb = null;
 	foreach (isset($post['files']) ? (array)$post['files'] : array() as $f) {
 		if (!empty($f['thumb']) && !in_array($f['thumb'], array('file', 'spoiler')) && basename($f['thumb']) === $f['thumb']) {
-			$thumb = $config['root'] . $board['dir'] . $config['dir']['thumb'] . $f['thumb'];
+			$thumb = nichan_media_url($config['root'] . $board['dir'] . $config['dir']['thumb'], $f['thumb']);
 			break;
 		}
 	}
@@ -418,6 +418,7 @@ function nichan_premod_reject($id) {
 	$post = json_decode($row['data'], true);
 	$dir = sprintf($config['board_path'], $row['board']);
 	foreach (isset($post['files']) ? (array)$post['files'] : array() as $f) {
+		if (nichan_is_sticker($f['file'] ?? null)) continue;
 		if (!empty($f['file']) && basename($f['file']) === $f['file'])
 			@unlink($dir . $config['dir']['img'] . $f['file']);
 		if (!empty($f['thumb']) && basename($f['thumb']) === $f['thumb'] && !in_array($f['thumb'], array('file', 'spoiler')))

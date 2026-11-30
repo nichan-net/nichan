@@ -61,6 +61,7 @@
 				$post['link'] = $config['root'] . $board['dir'] . $config['dir']['res'] . link_for($post);
 				$post['thumb'] = null;
 				$deleted_thumb = null;
+				$file_icon = null;
 				foreach ((array)json_decode((string)$post['files']) as $file) {
 					if (empty($file->file))
 						continue;
@@ -71,16 +72,19 @@
 					}
 					if (isset($file->thumb) && $file->thumb == 'spoiler')
 						$post['thumb'] = $config['root'] . $config['spoiler_image'];
-					elseif (isset($file->thumb) && $file->thumb != 'file' && $file->thumb != '')
-						$post['thumb'] = $config['uri_thumb'] . $file->thumb;
+					elseif (($file->thumb ?? '') === 'file')
+						$file_icon = $file_icon ?? nichan_file_icon($file->file, $config)['url'];
+					elseif (!empty($file->thumb) && $file->thumb !== 'deleted')
+						$post['thumb'] = nichan_media_url($config['uri_thumb'], $file->thumb);
 					if ($post['thumb'])
 						break;
 				}
 				// old threads with a YouTube video instead of a picture: its preview
 				if (!$post['thumb'] && $post['embed'] && preg_match('~^https?://(?:\w+\.)?(?:youtube\.com/watch\?v=|youtu\.be/)([a-zA-Z0-9_-]{10,11})~', $post['embed'], $m))
 					$post['thumb'] = 'https://i.ytimg.com/vi/' . $m[1] . '/mqdefault.jpg';
+				$post['file_icon'] = !$post['thumb'] && $file_icon !== null;
 				if (!$post['thumb'])
-					$post['thumb'] = $deleted_thumb;
+					$post['thumb'] = $file_icon ?? $deleted_thumb;
 				$post['snippet'] = nichan_plain_text($post['body_nomarkup'], 160);
 				$post['pubdate'] = date('r', $post['time']);
 				$threads[] = $post;

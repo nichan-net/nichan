@@ -52,7 +52,7 @@ foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $post) {
 		if (!is_array($file) || empty($file['file']) || $file['file'] === 'deleted' || !preg_match('/^[a-z0-9_.-]+$/i', $file['file']))
 			continue;
 		$ext = strtolower(pathinfo($file['file'], PATHINFO_EXTENSION));
-		$kind = in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'webp', 'avif')) ? 'image'
+		$kind = in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'avif')) ? 'image'
 			: (in_array($ext, array('webm', 'mp4', 'm4v', 'ogv', 'mov')) ? 'video'
 			: (in_array($ext, array('mp3', 'ogg', 'oga', 'flac', 'wav', 'm4a')) ? 'audio' : 'file'));
 		$icon = $kind === 'image' ? 'picture-o' : ($kind === 'video' ? 'film' : ($kind === 'audio' ? 'music'
@@ -60,14 +60,19 @@ foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $post) {
 		$thumb = isset($file['thumb']) ? (string)$file['thumb'] : '';
 		$spoiler = $thumb === 'spoiler';
 		$thumb_url = '';
+		$file_icon = null;
 		if ($spoiler)
 			$thumb_url = $config['root'] . $config['spoiler_image'];
-		elseif ($thumb !== '' && !in_array($thumb, array('file', 'deleted')) && preg_match('/^[a-z0-9_.-]+$/i', $thumb) && preg_match('/\.(jpe?g|png|gif|webp|avif)$/i', $thumb))
-			$thumb_url = $config['uri_thumb'] . $thumb;
+		elseif ($thumb === 'file') {
+			$file_icon = nichan_file_icon($file['file'], $config);
+			$thumb_url = $file_icon['url'];
+		} elseif ($thumb !== '' && $thumb !== 'deleted' && preg_match('/^[a-z0-9_.-]+$/i', $thumb) && preg_match('/\.(jpe?g|png|gif|webp|avif)$/i', $thumb))
+			$thumb_url = nichan_media_url($config['uri_thumb'], $thumb);
 		$files[] = array(
 			'key' => 'file-' . $post['id'] . '-' . $index,
-			'url' => $config['uri_img'] . $file['file'],
+			'url' => nichan_media_url($config['uri_img'], $file['file']),
 			'thumb' => $thumb_url,
+			'icon_width' => $file_icon['width'] ?? null,
 			'name' => !empty($file['filename']) ? $file['filename'] : $file['file'],
 			'kind' => $kind, 'ext' => strtoupper($ext), 'icon' => $icon, 'spoiler' => $spoiler,
 			'size' => isset($file['size']) ? (int)$file['size'] : 0,

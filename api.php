@@ -275,11 +275,13 @@ case 'search':
 			$snippet .= '…';
 		$thumbnail = null;
 		foreach ((array)json_decode((string)$row['files']) as $file) {
+			if (($file->thumb ?? '') === 'file' && !empty($file->file) && $file->file !== 'deleted')
+				$thumbnail = $thumbnail ?? nichan_file_icon($file->file, $config)['url'];
 			if (is_object($file) && !empty($file->thumb)
 				&& !in_array($file->thumb, array('spoiler', 'file', 'deleted'))
 				&& isset($file->file) && $file->file !== 'deleted') {
-				$thumbnail = $config['root'] . sprintf($config['board_path'], $row['board'])
-					. $config['dir']['thumb'] . $file->thumb;
+				$thumbnail = nichan_media_url($config['root'] . sprintf($config['board_path'], $row['board'])
+					. $config['dir']['thumb'], $file->thumb);
 				break;
 			}
 		}
@@ -424,7 +426,7 @@ case 'post':
 	$in = $_POST;
 	$_POST = array('post' => '1', 'json_response' => '1');
 	foreach (array('board', 'thread', 'name', 'email', 'subject', 'body', 'password', 'spoiler', 'no_country', 'user_flag',
-		'nichan_fate', 'nichan_opmark') as $k)
+		'nichan_fate', 'nichan_opmark', 'nichan_sticker') as $k)
 		if (isset($in[$k]) && is_string($in[$k]) && ($k !== 'thread' || $in[$k] !== ''))
 			$_POST[$k] = $in[$k];
 	foreach (array('captcha_id' => 'nichan_captcha_id', 'captcha' => 'nichan_captcha', 'recaptcha' => 'g-recaptcha-response') as $from => $to)

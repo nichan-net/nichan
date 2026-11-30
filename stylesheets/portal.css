@@ -78,6 +78,7 @@ html.portal-root body.nichan-portal {
 .portal-thumbs { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px }
 .portal-thumbs:has(img:nth-child(2)) { min-width:calc(2 * var(--portal-thumb-size) + 4px) }
 .portal-thumbs img { display:block; flex:none; width:var(--portal-thumb-size); height:var(--portal-thumb-size); object-fit:contain; background:var(--portal-surface); border-radius:3px }
+.portal-thumbs img.file-icon { width:calc(var(--portal-thumb-size) / 2); height:calc(var(--portal-thumb-size) / 2) }
 /* Let the excerpt determine the space shared with attachments. Long thread titles wrap inside it. */
 .portal-list small { display:block; contain:inline-size; font-family:ui-monospace,Consolas,monospace; font-size:var(--feed-meta-size); line-height:1.3; margin-bottom:2px; color:var(--portal-feed-meta,GrayText) }
 .portal-excerpt { display:block; width:fit-content; max-width:100%; font-size:var(--feed-text-size); line-height:1.35 }

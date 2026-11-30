@@ -45,12 +45,18 @@ $('<div class="dropzone-wrap" style="display: none;">'+
 
 var files = [];
 var postForm = $('#upload').closest('form')[0];
-if (postForm) postForm.nichanAddFile = addFile;
+if (postForm) {
+	postForm.nichanAddFile = addFile;
+	postForm.nichanClearFiles = function () {
+		files = [];
+		$(postForm).find('.file-thumbs').empty();
+	};
+}
 $('#upload_file').remove();  // remove the original file selector
 $('.dropzone-wrap').css('user-select', 'none').show();  // let jquery add browser specific prefix
 
 function addFile(file) {
-	if (files.length >= max_images)
+	if ((postForm && postForm.querySelector('.nichan-stickers:not([hidden])')) || files.length >= max_images)
 		return false;
 
 	files.push(file);
@@ -70,14 +76,14 @@ function addThumb(file) {
 
 	var fileName = (file.name.length < 24) ? file.name : file.name.substr(0, 22) + '…';
 	var fileType = file.type.split('/')[0];
-	var fileExt = file.type.split('/')[1];
+	var fileExt = file.name.split('.').pop().toLowerCase();
 	var $container = $('<div>')
 		.addClass('tmb-container')
 		.data('file-ref', file)
 		.append(
 			$('<div>').addClass('remove-btn').html('✖'),
 			$('<div>').addClass('file-tmb'),
-			$('<div>').addClass('tmb-filename').html(fileName)
+			$('<div>').addClass('tmb-filename').text(fileName)
 		)
 		.appendTo('.file-thumbs');
 
@@ -87,11 +93,19 @@ function addThumb(file) {
 		var objURL = window.URL.createObjectURL(file);
 		$fileThumb.css('background-image', 'url('+ objURL +')');
 	} else {
-		$fileThumb.html('<span>' + fileExt.toUpperCase() + '</span>');
+		var upload = document.getElementById('upload');
+		var icons = $(upload).data('file-icons');
+		if (icons) {
+			var icon = Object.prototype.hasOwnProperty.call(icons, fileExt) ? icons[fileExt] : icons.default;
+			$('<img>').attr({src: icon, alt: ''}).addClass('file-icon').appendTo($fileThumb);
+		} else {
+			$('<span>').text(fileExt.toUpperCase()).appendTo($fileThumb);
+		}
 	}
 }
 
 $(document).on('ajax_before_post', function (e, formData) {
+	if (formData.get('nichan_sticker')) return;
 	for (var i=0; i<max_images; i++) {
 		var key = 'file';
 		if (i > 0) key += i + 1;

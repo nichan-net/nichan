@@ -11,7 +11,7 @@
 			<a class="nichan-gallery-item" href="{{ file.url|e }}" target="_blank" rel="noopener" data-index="{{ loop.index0 }}" title="{{ file.name|e }}">
 				<span class="nichan-gallery-thumb">
 					<i class="fa fa-{{ file.icon }}" aria-hidden="true"></i>
-					{% if file.thumb %}<img src="{{ file.thumb|e }}" alt="" loading="lazy" decoding="async">{% endif %}
+					{% if file.thumb %}<img src="{{ file.thumb|e }}"{% if file.icon_width %} class="file-icon"{% endif %} alt="" loading="lazy" decoding="async">{% endif %}
 					{% if file.spoiler %}<span class="nichan-gallery-badge">{{ labels.spoiler|e }}</span>{% elseif file.kind != 'image' %}<span class="nichan-gallery-badge">{{ file.ext|e }}</span>{% endif %}
 				</span>
 				<span class="nichan-gallery-name">{{ file.name|e }}</span>

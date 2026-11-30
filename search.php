@@ -96,6 +96,7 @@ ob_start();
 	.nichan-search input[type=search] { width: min(420px, 60vw); }
 	.nichan-search .r { display: flex; gap: 10px; margin: 0 0 12px; padding: 6px 8px; border-left: 3px solid rgba(128, 128, 128, .4); }
 	.nichan-search .r img { width: 64px; height: 64px; object-fit: cover; flex: none; }
+	.nichan-search .r img.file-icon { width: 32px; height: 32px; object-fit: contain; }
 	.nichan-search .r .t { min-width: 0; overflow-wrap: anywhere; }
 	.nichan-search .r .h { font-size: 12px; margin-bottom: 3px; }
 	.nichan-search mark { background: rgba(255, 200, 0, .45); color: inherit; padding: 0 1px; }
@@ -123,15 +124,18 @@ ob_start();
 		$url = $config['root'] . sprintf($config['board_path'], $r['board']) . $config['dir']['res'] .
 			link_for(array('id' => $r['id'], 'thread' => $r['thread']), false, array('uri' => $r['board'])) . ($r['thread'] ? '#' . $r['id'] : '');
 		$thumb = null;
+		$file_icon = null;
 		foreach ((array)json_decode((string)$r['files']) as $f) {
+			if (($f->thumb ?? '') === 'file' && !empty($f->file) && $f->file !== 'deleted')
+				$file_icon = $file_icon ?? nichan_file_icon($f->file, $config)['url'];
 			if (is_object($f) && !empty($f->thumb) && !in_array($f->thumb, array('spoiler', 'file', 'deleted')) && isset($f->file) && $f->file != 'deleted') {
-				$thumb = $config['root'] . sprintf($config['board_path'], $r['board']) . $config['dir']['thumb'] . $f->thumb;
+				$thumb = nichan_media_url($config['root'] . sprintf($config['board_path'], $r['board']) . $config['dir']['thumb'], $f->thumb);
 				break;
 			}
 		}
 	?>
 	<div class="r">
-		<?php if ($thumb): ?><a href="<?= htmlspecialchars($url) ?>"><img src="<?= htmlspecialchars($thumb) ?>" alt="" loading="lazy"></a><?php endif; ?>
+		<?php if ($thumb || $file_icon): ?><a href="<?= htmlspecialchars($url) ?>"><img src="<?= htmlspecialchars($thumb ?? $file_icon) ?>"<?= $thumb ? '' : ' class="file-icon"' ?> alt="" loading="lazy"></a><?php endif; ?>
 		<div class="t">
 			<div class="h"><a href="<?= htmlspecialchars($url) ?>">/<?= $r['board'] ?>/ №<?= $r['id'] ?></a>
 				<?= $r['thread'] ? '' : '<span class="unimportant">(' . $L['op'] . ')</span>' ?>

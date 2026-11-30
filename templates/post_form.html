@@ -118,7 +118,7 @@
 				</td>
 			</tr>
 		{% endif %}
-		<tr id="upload" data-paint-script="{{ nichan_asset(config.root ~ 'js/dead-paint/paint-tool.js') }}">
+		<tr id="upload" data-file-icons="{{ nichan_upload_icon_urls(config)|json_encode|e }}" data-paint-script="{{ nichan_asset(config.root ~ 'js/dead-paint/paint-tool.js') }}">
 			<th>
 				{% trans %}File{% endtrans %}
 			</th>
@@ -136,6 +136,7 @@
 						{% endfor %}
 					</div>
 				{% endif %}
+				{% if config.max_images > 0 %}<div class="nichan-stickers" hidden data-catalog="{{ nichan_stickers()|json_encode|e }}" data-base="{{ config.root|e }}static/stickers/" data-revision="{{ constant('NICHAN_STICKER_REVISION') }}"></div>{% endif %}
 				{{ antibot.html() }}
 			</td>
 		</tr>

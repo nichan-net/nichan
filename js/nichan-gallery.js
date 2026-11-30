@@ -50,8 +50,15 @@
 			player.addEventListener('error', function () { if (current === index) notice(L.missing); });
 			player.src = file.url; media.appendChild(player);
 		} else {
-			var icon = document.createElement('i'); icon.className = 'fa fa-' + file.icon; icon.setAttribute('aria-hidden', 'true');
-			media.appendChild(icon);
+			if (file.thumb && !file.spoiler) {
+				var thumbnail = document.createElement('img');
+				thumbnail.src = file.thumb; thumbnail.alt = '';
+				if (file.icon_width) thumbnail.style.width = file.icon_width + 'px';
+				media.appendChild(thumbnail);
+			} else {
+				var icon = document.createElement('i'); icon.className = 'fa fa-' + file.icon; icon.setAttribute('aria-hidden', 'true');
+				media.appendChild(icon);
+			}
 			var link = document.createElement('a'); link.href = file.url; link.target = '_blank'; link.rel = 'noopener'; link.textContent = L.open + ' · ' + file.ext;
 			media.appendChild(link);
 		}

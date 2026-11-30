@@ -17,16 +17,48 @@ function nichan_normalize_link_text($text) {
 	return $text;
 }
 
-function nichan_link_alert_has_link($text) {
-	$text = nichan_normalize_link_text($text);
-	if (strpos($text, 'youtu') !== false) {
-		// Remove only the YouTube address. Leave the surrounding text and URL parameters
-		// for the usual detector, including any other destination in the same post.
-		$host = '(?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)';
+function nichan_link_alert_domains() {
+	return nichan_setting('link_alert_domains', "youtube.com\nyoutu.be\nyoutube-nocookie.com\nwikipedia.org\nt.me\ntelegram.me\ntelegram.org");
+}
+
+function nichan_link_alert_parse_domains($input) {
+	$domains = array();
+	$label = '[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{N}])?';
+	foreach (preg_split('/\r\n|\r|\n/', $input) as $i => $line) {
+		$host = mb_strtolower(trim($line), 'UTF-8');
+		if ($host === '') continue;
+		if (strlen($host) > 253 || !preg_match('~^(?:' . $label . '\.)+(?:[\p{L}]{2,63}|xn--[a-z0-9-]{1,58}[a-z0-9])$~uD', $host))
+			throw new InvalidArgumentException('Перевірте домен у рядку ' . ($i + 1) . '. Введіть лише доменне ім’я, наприклад wikipedia.org.');
+		$domains[$host] = true;
+	}
+	return implode("\n", array_keys($domains));
+}
+
+function nichan_link_alert_has_link($source) {
+	$text = nichan_normalize_link_text($source);
+	// Percent-decoding can turn part of the original URL authority into an apparent path.
+	if (strpos($text, '@') !== false && preg_match('~//[^/?#\s<>"\'«»()\[\]{},;|]*@~u',
+		html_entity_decode($source, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) return true;
+	if (strpos($text, '.') !== false && ($domains = nichan_link_alert_domains()) !== '') {
+		$allowed = array_fill_keys(explode("\n", $domains), true);
+		$host = '(?<host>(?:[\p{L}\p{M}\p{N}_-]{1,63}\.)+[\p{L}\p{M}\p{N}_-]{1,63})';
 		$end = '(?=[/?#]|[.!:]*+(?:[\s<>"\'«»“”()\[\]{},;|*…]|$))';
-		$direct = '~(?<![\p{L}\p{N}_.@/-])(?:https?://|(?<!:)//)?' . $host . '(?::[0-9]+)?' . $end
-			. '(?!/(?:redirect|attribution_link)\b)(?:/(?:@|user/|c/)[\p{L}\p{N}_.-]+)?~u';
-		$text = preg_replace($direct, ' ', $text);
+		// Match ordinary path segments too (article titles and handles can contain dots).
+		// Leave query strings, fragments and any embedded URL for the detector below.
+		$path = '(?<path>(?:/(?!/|(?:h(?:tt|xx)ps?|ftp):)[\p{L}\p{M}\p{N}_.@+\x7e-]*)*+)';
+		$direct = '~(?<![\p{L}\p{M}\p{N}_.@/-])(?:https?://|(?<!:)//)?' . $host . '(?::[0-9]+)?' . $end . $path . '~u';
+		$text = preg_replace_callback($direct, static function ($m) use ($allowed) {
+			$domain = $m['host'];
+			while (!isset($allowed[$domain])) {
+				$dot = strpos($domain, '.');
+				if ($dot === false) return $m[0];
+				$domain = substr($domain, $dot + 1);
+			}
+			if (preg_match('~(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$~D', $m['host'])
+				&& preg_match('~^/(?:redirect|attribution_link)\b~', $m['path'])) return $m[0];
+			return ' ';
+		}, $text);
+		if ($text === null) return true;
 	}
 	if (preg_match('~\b(?:https?|hxxps?|ftp)\s*:\s*/\s*/|\bwww\.|\b(?:https?|hxxps?)\s*\[:\]\s*//~u', $text))
 		return true;

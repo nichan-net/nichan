@@ -1040,6 +1040,18 @@ function nichan_board_fate_on($uri) {
 	return (bool)nichan_setting('board_fate_' . $uri, '0');
 }
 
+function nichan_fate_text($verdict, $locale) {
+	static $texts = array(
+		'mighty'   => array('Потужно сказано!', 'Mightily said!'),
+		'victory'  => array('Доля чує в дописі ПЕРЕМОГУ!', 'Fate hears a VICTORY in this post!'),
+		'betrayal' => array('Доля чує в дописі ЗРАДУ!', 'Fate hears a BETRAYAL in this post!'),
+		'epicfail' => array('Доля вбачає епічний провал.', 'Fate sees an epic fail.'),
+		'epicwin'  => array('Доля вбачає епічний успіх.', 'Fate sees an epic win.'),
+	);
+	return is_string($verdict) && isset($texts[$verdict])
+		? $texts[$verdict][strpos($locale, 'en') === 0 ? 1 : 0] : null;
+}
+
 // A post sent with «Спитати долю»: now and then fate has a word to say (templates/post/fate.html), else nothing.
 function nichan_fate_roll() {
 	$n = random_int(1, 1000);

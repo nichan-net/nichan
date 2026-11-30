@@ -10,7 +10,9 @@
     {% include 'post/flag.html' %}
 <td>{% if post.files[0].file == 'deleted' %}
 	{% include 'post/deleted_file.html' with {'file': post.files[0]} %}
-	{% elseif post.files[0].file %}[<a href="{{ config.uri_img }}{{ post.files[0].file }}">{{ post.files[0].filename|e|bidi_cleanup }}</a>]{% endif %}
+	{% elseif nichan_is_sticker(post.files[0].file) %}
+		{% include 'post/image.html' with {'post': post.files[0]} %}
+	{% elseif post.files[0].file %}[<a href="{{ nichan_media_url(config.uri_img, post.files[0].file)|e }}">{{ post.files[0].filename|e|bidi_cleanup }}</a>]{% endif %}
 <td>{% if post.modifiers['tag'] %}[{{ post.modifiers['tag']|e }}]{% endif %}
 <td>{% include 'post/subject.html' %}
 	{% if post.sticky %}
@@ -34,7 +36,7 @@
 			<img class="icon" title="Bumplocked" src="{{ config.image_bumplocked }}" alt="Bumplocked" />
 		{% endif %}
 	{% endif %}
-<td>{{ post.files[0].size|filesize }}
+<td>{% if not nichan_is_sticker(post.files[0].file) %}{{ post.files[0].size|filesize }}{% endif %}
 <td>{% include 'post/time.html' %}
 <td>{{ post.omitted }}
 <td>{% include 'post/post_controls.html' %}

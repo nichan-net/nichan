@@ -1,0 +1,9 @@
+<form action="?/nichan-link-alerts" method="post" style="max-width:42em;margin:0 auto">
+	<input type="hidden" name="token" value="{{ token }}">
+	<p>Посилання на ці домени та їхні піддомени не викликають сповіщення «ПІДОЗРІЛИЙ ДОПИС». Якщо в дописі є ще й стороннє посилання, бот сповістить модераторів.</p>
+	<label for="link-alert-domains">Домени, по одному в рядку</label><br>
+	<textarea id="link-alert-domains" name="domains" rows="10" cols="40" style="max-width:100%" spellcheck="false" autocapitalize="none">{{ domains|e }}</textarea>
+	{% if validation_error %}<p role="alert">{{ validation_error|e }}</p>{% endif %}
+	<p class="unimportant">Порожній список вмикає сповіщення для всіх доменів.</p>
+	<button type="submit">Зберегти</button>
+</form>

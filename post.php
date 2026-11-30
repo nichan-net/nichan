@@ -377,6 +377,16 @@ if (isset($_POST['delete'])) {
 			$_POST['subject'] = '';
 	}
 	
+	$sticker = $_POST['nichan_sticker'] ?? '';
+	if ($sticker !== '') {
+		if (!nichan_is_sticker($sticker)) error($config['error']['invalidimg']);
+		foreach ($_FILES as $upload) {
+			if (($upload['error'] ?? null) !== UPLOAD_ERR_NO_FILE) error($config['error']['toomanyimages']);
+		}
+		if (!empty($_POST['file_url']) || isset($post['embed'])) error($config['error']['toomanyimages']);
+		$post['files'][] = nichan_sticker_attachment($sticker, $post['op'], $config['spoiler_images'] && isset($_POST['spoiler']));
+	}
+
 	if ($config['allow_upload_by_url'] && isset($_POST['file_url']) && !empty($_POST['file_url'])) {
 		$post['file_url'] = $_POST['file_url'];
 		if (!preg_match('@^https?://@', $post['file_url']))
@@ -437,7 +447,7 @@ if (isset($_POST['delete'])) {
 	$post['email'] = str_replace(' ', '%20', htmlspecialchars($_POST['email']));
 	$post['body'] = $_POST['body'];
 	$post['password'] = $_POST['password'];
-	$post['has_file'] = (!isset($post['embed']) && (($post['op'] && !isset($post['no_longer_require_an_image_for_op']) && $config['force_image_op']) || count($_FILES) > 0));
+	$post['has_file'] = (!isset($post['embed']) && (($post['op'] && !isset($post['no_longer_require_an_image_for_op']) && $config['force_image_op']) || count($_FILES) > 0 || $sticker !== ''));
 	
 
 	if (!($post['has_file'] || isset($post['embed'])) || (($post['op'] && $config['force_body_op']) || (!$post['op'] && $config['force_body']))) {
@@ -484,6 +494,7 @@ if (isset($_POST['delete'])) {
 			error(_('Unrecognized file size determination method.'));
 		}
 
+		if ($sticker !== '') $size = $post['files'][0]['size'];
 		if ($size > $config['max_filesize'])
 			error(sprintf3($config['error']['filesize'], array(
 				'sz' => number_format($size),
@@ -734,7 +745,7 @@ if (isset($_POST['delete'])) {
 		do_filters($post);
 	}
 
-	if ($post['has_file']) {
+	if ($post['has_file'] && $sticker === '') {
 		foreach ($post['files'] as $key => &$file) {
 		if ($file['is_an_image']) {
 			if ($config['ie_mime_type_detection'] !== false) {
@@ -852,15 +863,10 @@ if (isset($_POST['delete'])) {
 			}
 			$image->destroy();
 		} else {
-			// not an image
-			//copy($config['file_thumb'], $post['thumb']);
 			$file['thumb'] = 'file';
-
-			$size = @getimagesize(sprintf($config['file_thumb'],
-				isset($config['file_icons'][$file['extension']]) ?
-					$config['file_icons'][$file['extension']] : $config['file_icons']['default']));
-			$file['thumbwidth'] = $size[0];
-			$file['thumbheight'] = $size[1];
+			$icon = nichan_file_icon($file['file'], $config);
+			$file['thumbwidth'] = $icon['width'];
+			$file['thumbheight'] = $icon['height'];
 
 			// an MP4 or WebM video gets a frame as its thumbnail, when the server has ffmpeg (inc/nichan-video.php)
 			if (in_array($file['extension'], array('mp4', 'webm')) && !($config['spoiler_images'] && isset($_POST['spoiler'])) &&
@@ -956,8 +962,10 @@ if (isset($_POST['delete'])) {
 		}
 	}
 	
+	// The sticker is owned by the site, not the post. Never pass its path to upload cleanup.
+	if ($sticker !== '') unset($post['files'][0]['tmp_name']);
 	// Remove board directories before inserting them into the database.
-	if ($post['has_file']) {
+	if ($post['has_file'] && $sticker === '') {
 		foreach ($post['files'] as $key => &$file) {
 			$file['file_path'] = $file['file'];
 			$file['thumb_path'] = $file['thumb'];

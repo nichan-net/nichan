@@ -21,13 +21,14 @@
 		{% if mod|hasPermission(config.mod.modlog) %}{{ m.item('log', 'Журнал модерації', 'list-alt', current) }}{% endif %}
 		{% if mod|hasPermission(config.mod.nichan_modstats) %}{{ m.item('nichan-modstats', 'Статистика модерації', 'bar-chart', current) }}{% endif %}
 
-		{% if mod|hasPermission(config.mod.nichan_filters) or mod|hasPermission(config.mod.nichan_ban_file) or mod|hasPermission(config.mod.nichan_trips) or mod|hasPermission(config.mod.nichan_country_block) %}
+		{% if mod|hasPermission(config.mod.nichan_filters) or mod|hasPermission(config.mod.nichan_ban_file) or mod|hasPermission(config.mod.nichan_trips) or mod|hasPermission(config.mod.nichan_country_block) or mod|hasPermission(config.mod.nichan_integration) %}
 		<div class="na-group">Захист</div>
 		{% if mod|hasPermission(config.mod.nichan_filters) %}
 			{{ m.item('nichan-words', 'Заборонені слова', 'filter', current) }}
 			{{ m.item('nichan-filters', 'Флуд і рейди', 'shield', current) }}
 		{% endif %}
 		{% if mod|hasPermission(config.mod.nichan_ban_file) %}{{ m.item('nichan-banned-files', 'Заборонені файли', 'file-image-o', current) }}{% endif %}
+		{% if mod|hasPermission(config.mod.nichan_integration) %}{{ m.item('nichan-link-alerts', 'Білий список посилань', 'link', current) }}{% endif %}
 		{% if mod|hasPermission(config.mod.nichan_trips) %}{{ m.item('nichan-trips', 'Тріпкоди', 'key', current) }}{% endif %}
 		{% if mod|hasPermission(config.mod.nichan_country_block) %}{{ m.item('nichan-countries', 'Правила за країною', 'globe', current) }}{% endif %}
 		{% endif %}

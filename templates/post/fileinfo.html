@@ -1,14 +1,19 @@
 	{% if post.embed %}
 		{{ post.embed }}
     {% else %}
-    <div class="files">
+    <div class="files{% if nichan_is_sticker(post.files[0].file) %} nichan-sticker-post{% endif %}">
     {% for file in post.files %}
     {% if file.file %}
-        <div class="file{% if post.num_files > 1 %} multifile" style="width:{{ file.file == 'deleted' ? 180 : file.thumbwidth + 40 }}px"{% else %}"{% endif %}>
+        {% set icon = file.thumb == 'file' ? nichan_file_icon(file.file, config) : null %}
+        <div class="file{% if post.num_files > 1 %} multifile" style="width:{{ file.file == 'deleted' ? 180 : (icon ? icon.width : file.thumbwidth) + 40 }}px"{% else %}"{% endif %}>
 	{% if file.file == 'deleted' %}
 		{% include 'post/deleted_file.html' %}
 	{% else %}
-		<p class="fileinfo">File: <a href="{{ config.uri_img }}{{ file.file }}">{{ file.file }}</a> <span class="unimportant">
+	{% if nichan_is_sticker(file.file) %}
+		{% include 'post/file_controls.html' %}
+	{% else %}
+		{% set file_url = nichan_media_url(config.uri_img, file.file) %}
+		<p class="fileinfo">File: <a href="{{ file_url|e }}">{{ file.file }}</a> <span class="unimportant">
 		(
 			{% if file.thumb == 'spoiler' %}
 				{% trans %}Spoiler Image{% endtrans %}, 
@@ -31,8 +36,9 @@
 		)
 		{% include "post/image_identification.html" %}
 		{% include "post/file_controls.html" %} 
-		<a href="https://lens.google.com/uploadbyurl?url={{ (config.nichan_public_url ~ config.uri_img ~ file.file)|url_encode }}" target="_blank" rel="noopener" title="Пошук зображення в Google"><img src="{{ config.root }}images/google.png" alt="Google"></a>&nbsp;
-		<a href="https://imgops.com/{{ config.nichan_public_url }}{{ config.uri_img }}{{ file.file }}" target="_blank" rel="noopener" title="Пошук зображення в ImgOps"><img src="{{ config.root }}images/imgops.png" alt="ImgOps"></a></span></p>
+		<a href="https://lens.google.com/uploadbyurl?url={{ (config.nichan_public_url ~ file_url)|url_encode }}" target="_blank" rel="noopener" title="Пошук зображення в Google"><img src="{{ config.root }}images/google.png" alt="Google"></a>&nbsp;
+		<a href="https://imgops.com/{{ config.nichan_public_url }}{{ file_url|e }}" target="_blank" rel="noopener" title="Пошук зображення в ImgOps"><img src="{{ config.root }}images/imgops.png" alt="ImgOps"></a></span></p>
+	{% endif %}
 	{% include "post/image.html" with {'post':file} %}
 	{% endif %}
 </div>
