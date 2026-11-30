@@ -177,7 +177,7 @@ function nichan_push_replies($board_uri, array $post) {
 		JOIN ``nichan_push_subs`` AS `s` ON `s`.`id` = `p`.`sub` WHERE `p`.`board` = :b AND `p`.`post` IN (%s)', $in));
 	$query->bindValue(':b', $board_uri);
 	$query->execute() or error(db_error($query));
-	$thread = $post['thread'] ? $post['thread'] : $post['id'];
+	$thread = !empty($post['thread']) ? $post['thread'] : $post['id'];
 	$url = rtrim($config['nichan_public_url'], '/') . $config['root'] . $board_uri . '/' . $config['dir']['res'] . $thread . '.html#' . $post['id'];
 	$text = nichan_plain_text($post['body_nomarkup'], 140);
 	$seen = array();
