@@ -478,6 +478,7 @@ img.board_image.nichan-banner { width: 300px; max-width: calc(100% - 16px); heig
 .nichan-file-mute:hover { opacity: 1; }
 .fileinfo .nichan-edit-image {
 	display: inline-flex;
+	contain: layout; /* Align the button's bottom edge with the adjacent image icons. */
 	align-items: center;
 	justify-content: center;
 	width: 10px;
@@ -489,6 +490,10 @@ img.board_image.nichan-banner { width: 300px; max-width: calc(100% - 16px); heig
 	color: inherit;
 	font: 10px/1 sans-serif;
 	cursor: pointer;
+}
+.fileinfo .nichan-edit-image .fa {
+	font-size: inherit;
+	margin: 0;
 }
 #upload .file-spoiler {
 	display: inline-flex;
