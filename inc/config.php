@@ -973,7 +973,7 @@
 
 	// Custom stylesheets available for the user to choose. See the "stylesheets/" folder for a list of
 	// available stylesheets (or create your own).
-	// the styles in the order of the "Стиль" list (nichan first: it is the default)
+	// The styles in the order of the "Стиль" list.
 	$config['stylesheets']['nichan'] = 'dark_nich.css';
 	$config['stylesheets']['nichan no image'] = 'dark_nich_noimg.css';
 	$config['stylesheets']['neon'] = 'neon.css';
@@ -987,7 +987,7 @@
 	// $config['uri_stylesheets'] = 'http://static.example.org/stylesheets/';
 
 	// The default stylesheet to use.
-	$config['default_stylesheet'] = array('nichan', $config['stylesheets']['nichan']);
+	$config['default_stylesheet'] = array('neon', $config['stylesheets']['neon']);
 
 	// Make stylesheet selections board-specific.
 	$config['stylesheets_board'] = false;
