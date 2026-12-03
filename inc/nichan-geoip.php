@@ -61,47 +61,19 @@ function nichan_geoip_country($ip, $lang = 'uk') {
 		$name = 'Ukraine';
 	}
 	// Ukrainian country names from the intl extension when it's there.
-	if ($lang == 'uk' && class_exists('Locale')) {
-		$uk = Locale::getDisplayRegion('-' . strtoupper($code), 'uk');
-		if ($uk && strcasecmp($uk, $code) != 0)
-			$name = $uk;
+	if ($lang !== 'en' && class_exists('Locale')) {
+		$localized = Locale::getDisplayRegion('-' . strtoupper($code), $lang);
+		if ($localized && strcasecmp($localized, $code) != 0)
+			$name = $localized;
 	}
 	return array($code, $name);
 }
 
 /* ------------------------------------------------------ regions of Ukraine */
 
-// code => array(Ukrainian name, English name). The flag of a region is "ua-<code>" (mod.php?/nichan-geo-flags).
-function nichan_ua_regions() {
-	return array(
-		'vinnytsia' => array('Вінницька область', 'Vinnytsia Oblast'),
-		'volyn' => array('Волинська область', 'Volyn Oblast'),
-		'dnipropetrovsk' => array('Дніпропетровська область', 'Dnipropetrovsk Oblast'),
-		'donetsk' => array('Донецька область', 'Donetsk Oblast'),
-		'zhytomyr' => array('Житомирська область', 'Zhytomyr Oblast'),
-		'zakarpattia' => array('Закарпатська область', 'Zakarpattia Oblast'),
-		'zaporizhzhia' => array('Запорізька область', 'Zaporizhzhia Oblast'),
-		'ivano-frankivsk' => array('Івано-Франківська область', 'Ivano-Frankivsk Oblast'),
-		'kyiv-oblast' => array('Київська область', 'Kyiv Oblast'),
-		'kirovohrad' => array('Кіровоградська область', 'Kirovohrad Oblast'),
-		'luhansk' => array('Луганська область', 'Luhansk Oblast'),
-		'lviv' => array('Львівська область', 'Lviv Oblast'),
-		'mykolaiv' => array('Миколаївська область', 'Mykolaiv Oblast'),
-		'odesa' => array('Одеська область', 'Odesa Oblast'),
-		'poltava' => array('Полтавська область', 'Poltava Oblast'),
-		'rivne' => array('Рівненська область', 'Rivne Oblast'),
-		'sumy' => array('Сумська область', 'Sumy Oblast'),
-		'ternopil' => array('Тернопільська область', 'Ternopil Oblast'),
-		'kharkiv' => array('Харківська область', 'Kharkiv Oblast'),
-		'kherson' => array('Херсонська область', 'Kherson Oblast'),
-		'khmelnytskyi' => array('Хмельницька область', 'Khmelnytskyi Oblast'),
-		'cherkasy' => array('Черкаська область', 'Cherkasy Oblast'),
-		'chernivtsi' => array('Чернівецька область', 'Chernivtsi Oblast'),
-		'chernihiv' => array('Чернігівська область', 'Chernihiv Oblast'),
-		'kyiv' => array('Київ', 'Kyiv'),
-		'crimea' => array('Автономна Республіка Крим', 'Autonomous Republic of Crimea'),
-		'sevastopol' => array('Севастополь', 'Sevastopol'),
-	);
+// code => localized name. The flag of a region is "ua-<code>" (mod.php?/nichan-geo-flags).
+function nichan_ua_regions($lang = null) {
+	return nichan_catalog($lang)['regions'];
 }
 
 // The database names regions in English, in several spellings ("Odesa", "Odessa", "Poltava Oblast"): the code
@@ -161,8 +133,8 @@ function nichan_geo_flag($ip, $detailed, $text, $lang = 'uk') {
 	elseif ($region)
 		$cc = 'ua';
 	if ($detailed && $cc === 'ua' && $region) {
-		$names = nichan_ua_regions();
-		return array('ua-' . $region, $names[$region][$lang === 'en' ? 1 : 0]);
+		$names = nichan_ua_regions($lang);
+		return array('ua-' . $region, $names[$region]);
 	}
 	$text = trim((string)$text);
 	$country = nichan_geoip_country($ip, $lang);
@@ -180,18 +152,72 @@ function nichan_geo_flag($ip, $detailed, $text, $lang = 'uk') {
 	return array($cc, $country_name);
 }
 
+// Use the open board's settings. Only a fresh post can use the Tor signal from its HTTP request.
+function nichan_post_geo_markup($ip, $tor) {
+	global $board, $config;
+	if (empty($config['country_flags'])) return '';
+	if ($tor && in_array($board['uri'], array('int', 'pol'), true)) {
+		$flag = array('t1', 'Tor');
+	} elseif (filter_var($ip, FILTER_VALIDATE_IP)) {
+		$flag = nichan_geo_flag($ip, $config['nichan_geo_mode'] == 2, $config['nichan_geo_text'], nichan_language());
+	} else {
+		return '';
+	}
+	return $flag ? "\n<tinyboard flag>" . $flag[0] . "</tinyboard>\n<tinyboard flag alt>" .
+		utf8tohtml($flag[1]) . "</tinyboard>" : '';
+}
+
+function nichan_flag_origin() {
+	global $config;
+	return array('optional' => !empty($config['allow_no_country']), 'custom' => !empty($config['user_flag']) ? $config['user_flags'] : array());
+}
+
+// Flags live in the unrendered body. Preserve chosen flags, opt-outs and other Tinyboard modifiers.
+function nichan_reflag_body($body, $ip, array $origin) {
+	global $config;
+	if ($body === null) return null;
+	$mods = extract_modifiers($body);
+	$choice = $mods['nichan flag choice'] ?? '';
+	$old = $mods['flag'] ?? '';
+	if ($choice === 'hidden' || $choice === 'custom') return $body;
+	if ($choice === '' && $old !== '' && (isset($origin['custom'][$old]) || isset($mods['flag style']) ||
+			!preg_match('/^(?:[a-z]{2}|ua-[a-z-]+|t1)$/D', $old))) {
+		return $body . '<tinyboard nichan flag choice>custom</tinyboard>';
+	}
+	// Older optional boards did not record the checkbox. Keep an unflagged author anonymous.
+	if ($choice === '' && $old === '' && $origin['optional'])
+		return $body . '<tinyboard nichan flag choice>hidden</tinyboard>';
+
+	$flag = '';
+	if (!empty($config['country_flags'])) {
+		$tor = $old === 't1' || ($ip && nichan_is_tor_exit($ip));
+		$flag = nichan_post_geo_markup($ip, $tor);
+		if ($flag === '') return $body; // Keep a known flag if the address or database is unavailable.
+	}
+	$body = preg_replace('~(?:\r?\n)?<tinyboard flag(?: alt)?>[^<]*</tinyboard>~', '', $body);
+	if ($choice === '' && $flag !== '') $body .= '<tinyboard nichan flag choice>geo</tinyboard>';
+	return $body . $flag;
+}
+
 /* ---------------------------------------------------- rules by country */
 
 // One row per action in each scope. A global scope replaces the board-specific scopes.
 const NICHAN_COUNTRY_RULES = ['uk' => 'Українська капча', 'en' => 'Англійська капча', 'recaptcha' => 'reCAPTCHA', 'block' => 'Блок'];
 define('NICHAN_COUNTRY_MESSAGE', 'Дописи з вашої країни заборонені адміністрацією');
 
+// Older versions offered SU and RU under the same Russian Federation label in ICU.
+function nichan_country_rule_code($value) {
+	if (!is_string($value)) return null;
+	$code = strtolower(trim($value));
+	if (!preg_match('/^[a-z]{2}$/D', $code)) return null;
+	return $code === 'su' ? 'ru' : $code;
+}
+
 function nichan_country_row($row) {
+	$countries = array_map('nichan_country_rule_code', (array)($row['countries'] ?? array()));
 	return array(
 		'mode' => ($row['mode'] ?? '') === 'except' ? 'except' : 'only',
-		'countries' => array_values(array_unique(array_filter((array)($row['countries'] ?? array()), function ($c) {
-			return is_string($c) && preg_match('/^[a-z]{2}$/D', $c);
-		}))),
+		'countries' => array_values(array_unique(array_filter($countries))),
 	);
 }
 
@@ -219,9 +245,11 @@ function nichan_country_policy() {
 	$cache = array('global' => nichan_country_scope_clean(isset($p['global']) ? $p['global'] : null), 'boards' => array(), 'messages' => array());
 	foreach (isset($p['boards']) && is_array($p['boards']) ? $p['boards'] : array() as $uri => $scope)
 		$cache['boards'][$uri] = nichan_country_scope_clean($scope);
-	foreach (isset($p['messages']) && is_array($p['messages']) ? $p['messages'] : array() as $k => $text)
-		if (($k === 'default' || preg_match('/^[a-z]{2}$/', $k)) && trim((string)$text) !== '')
-			$cache['messages'][$k] = (string)$text;
+	foreach (isset($p['messages']) && is_array($p['messages']) ? $p['messages'] : array() as $k => $text) {
+		$code = $k === 'default' ? $k : nichan_country_rule_code($k);
+		if ($code !== null && trim((string)$text) !== '' && ($k === $code || !isset($cache['messages'][$code])))
+			$cache['messages'][$code] = (string)$text;
+	}
 	return $cache;
 }
 

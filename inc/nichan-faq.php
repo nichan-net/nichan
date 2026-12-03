@@ -26,7 +26,8 @@ function nichan_faq_page($lang) {
 	global $config;
 
 	// No edit link here: the page is public and shouldn't point at the admin panel.
-	$en = $lang == 'en';
+	$en = $lang === 'en';
+	$config['locale'] = $en ? 'en' : ($config['nichan_site_locale'] ?? $config['locale']);
 	$body = '<div class="nichan-faq">';
 	$body .= '<p class="nichan-faq-lang">' . ($en
 		? '<a href="/rules.php">Ця сторінка українською</a>'
@@ -45,7 +46,7 @@ function nichan_faq_page($lang) {
 		'portal_section' => 'about',
 		'portal_en' => $en,
 		'config' => $config,
-		'title' => $en ? 'Information and rules' : 'Інформація та правила',
+		'title' => nichan_t('Information and rules', $config['locale']),
 		'subtitle' => false,
 		'body' => $body,
 	));

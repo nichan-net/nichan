@@ -1,7 +1,7 @@
 {% filter remove_whitespace %}
 {# tabs and new lines will be ignored #}
 
-<div class="thread" id="thread_{{ post.id }}" data-board="{{ board.uri }}"{% if index and post.latest_reply is defined %} data-last-reply="{{ post.latest_reply }}" data-replies="{{ post.replies }}"{% endif %}>
+<div class="thread" id="thread_{{ post.id }}" data-board="{{ board.uri }}"{% if index and post.latest_reply is defined %} data-last-reply="{{ post.latest_reply }}" data-replies="{{ post.replies }}"{% if config.reply_limit > 0 and post.replies >= config.reply_limit %} data-bump-reached{% endif %}{% endif %}>
 {% if not index %}<a id="{{ post.id }}" class="post_anchor"></a>{% endif %}
 
 {% include 'post/fileinfo.html' %}
@@ -47,7 +47,7 @@
 	{% endif %}
 	{% if index %}
 		{# (on a board page it opens the thread; replying is in the post's menu) #}
-		<a href="{{ post.root }}{{ board.dir }}{{ config.dir.res }}{{ link_for(post) }}">[{{ config.locale starts with 'en' ? 'Open' : 'Розкрити' }}]</a>
+		<a href="{{ post.root }}{{ board.dir }}{{ config.dir.res }}{{ link_for(post) }}">[{{ nichan_t('Open')|e }}]</a>
 	{% endif %}
 	{% if isnoko50 %}
 		<a href="{{ post.root }}{{ board.dir }}{{ config.dir.res }}{{ link_for(post) }}">[{% trans %}View All{% endtrans %}]</a>
@@ -87,7 +87,7 @@
 				{% plural post.omitted_images %}
 					{{ count }} image replies
 				{% endtrans %}
-			{% endif %}&#32;{% trans %}omitted. Click reply to view.{% endtrans %}
+			{% endif %}&#32;{{ nichan_t('omitted.')|e }} <span class="nichan-expand-prompt">{{ nichan_t('Click Reply to view.')|e }}</span>
 		</span>
 	{% endif %}
 {% if not index %}

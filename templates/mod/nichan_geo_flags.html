@@ -13,9 +13,9 @@
 		{% if geo != 2 %}<p class="unimportant">Показуються, коли геолокація дошки — «детальна».</p>{% endif %}
 		<table class="modlog" style="width:100%">
 			<tr><th>Область</th><th>Зараз</th><th>Нова картинка</th><th>Прибрати</th></tr>
-			{% for code, names in regions %}
+			{% for code, name in regions %}
 			<tr>
-				<td>{{ names[0] }}</td>
+				<td>{{ name|e }}</td>
 				<td style="text-align:center">{% if list['ua-' ~ code] is defined %}{{ f.pic(list['ua-' ~ code]) }}{% else %}<span class="unimportant">—</span>{% endif %}</td>
 				<td><input type="file" name="r_{{ code }}" accept="image/png,image/gif,image/jpeg,image/webp"></td>
 				<td style="text-align:center">{% if list['ua-' ~ code] is defined %}<input type="checkbox" name="delete[ua-{{ code }}]" value="1">{% endif %}</td>

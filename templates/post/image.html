@@ -27,7 +27,7 @@
 					{{ nichan_media_url(config.uri_thumb, post.thumb)|e }}
 				{% endif %}
 			"
-			 {% if not icon or (icon.width and icon.height) %}style="width:{{ icon ? icon.width : post.thumbwidth }}px;height:{{ icon ? icon.height : post.thumbheight }}px"{% endif %} alt="{% if nichan_is_sticker(post.file) %}{{ config.locale starts with 'en' ? 'Sticker' : 'Стікер' }}{% endif %}"
+			 {% if not icon or (icon.width and icon.height) %}style="width:{{ icon ? icon.width : post.thumbwidth }}px;height:{{ icon ? icon.height : post.thumbheight }}px"{% endif %} alt="{% if nichan_is_sticker(post.file) %}{{ nichan_t('Sticker')|e }}{% endif %}"
 		/>
 	{% endif %}
 </a>

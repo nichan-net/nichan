@@ -29,10 +29,17 @@ function nichan_is_tor_request() {
 		if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && (ord(inet_pton($ip)[0]) & 0xf0) === 0xf0)
 			$ip = $_SERVER['HTTP_CF_CONNECTING_IPV6'] ?? $ip;
 	}
-	$file = dirname(__DIR__) . '/tmp/tor-exits.txt';
-	if (!is_file($file)) return false;
+	return nichan_is_tor_exit($ip);
+}
+
+function nichan_is_tor_exit($ip) {
+	static $exits;
+	if ($exits === null) {
+		$file = dirname(__DIR__) . '/tmp/tor-exits.txt';
+		$exits = is_file($file) ? (string)file_get_contents($file) : '';
+	}
 	$ip = @inet_pton(preg_replace('/^::ffff:(?=\d+\.)/i', '', $ip));
-	return $ip !== false && strpos((string)file_get_contents($file), "\n" . inet_ntop($ip) . "\n") !== false;
+	return $ip !== false && strpos($exits, "\n" . inet_ntop($ip) . "\n") !== false;
 }
 
 function nichan_tor_has_external_link($text, $site_host, $depth = 0) {

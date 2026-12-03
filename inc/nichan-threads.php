@@ -37,20 +37,12 @@ function nichan_opmark_is_op($uri, $thread, $ip, $password) {
 
 /* ----------------------------------------------------------- continuation */
 
-function nichan_bump_remaining($limit, $replies, $en) {
+function nichan_bump_remaining($limit, $replies, $lang = null) {
 	if ((int)$limit === 0)
-		return $en ? 'No bump limit' : 'Без бампліміту';
-
+		return nichan_t('No bump limit', $lang);
 	$n = max(0, (int)$limit - (int)$replies);
-	if ($en)
-		return $n . ($n === 1 ? ' post' : ' posts') . ' until the bump limit';
-
-	$word = 'дописів';
-	if ($n % 10 === 1 && $n % 100 !== 11)
-		$word = 'допис';
-	elseif ($n % 10 >= 2 && $n % 10 <= 4 && ($n % 100 < 12 || $n % 100 > 14))
-		$word = 'дописи';
-	return 'До бампліміту ' . $n . ' ' . $word;
+	$forms = nichan_catalog($lang)['bumpRemaining'];
+	return sprintf($forms[nichan_plural_category($n, $lang)] ?? $forms['other'], $n);
 }
 
 // the thread continuing $old, or 0
@@ -207,7 +199,7 @@ function nichan_unarchive($uri, $thread) {
 // <board>/archive.html: the archived threads, newest first
 function nichan_archive_build_page($uri) {
 	global $config, $board;
-	$en = strpos($config['locale'], 'en') === 0;
+	$lang = nichan_language();
 	$query = prepare(sprintf('SELECT `p`.`id`, `p`.`subject`, `p`.`body_nomarkup`, `p`.`time`, `a`.`time` AS `archived`,
 		(SELECT COUNT(*) FROM ``posts_%s`` WHERE `thread` = `p`.`id`) AS `replies`
 		FROM ``nichan_archive`` AS `a` JOIN ``posts_%s`` AS `p` ON `p`.`id` = `a`.`thread` AND `p`.`thread` IS NULL
@@ -216,15 +208,13 @@ function nichan_archive_build_page($uri) {
 	$query->execute() or error(db_error($query));
 	$rows = $query->fetchAll(PDO::FETCH_ASSOC);
 	$html = '<div class="nichan-archive" style="max-width:900px;margin:0 auto;padding:0 8px">' .
-		'<p class="unimportant" style="text-align:center">' . ($en
-			? 'Threads that dropped off the last page. They are closed but stay here and in the search.'
-			: 'Нитки, що випали за останню сторінку дошки. Відповідати в них не можна, але вони лишаються тут і в пошуку.') .
-		' <a href="' . $config['root'] . $uri . '/">/' . $uri . '/</a> · <a href="' . $config['root'] . 'search.php?board=' . $uri . '">' . ($en ? 'search' : 'пошук') . '</a></p>';
+		'<p class="unimportant" style="text-align:center">' . nichan_t('Threads that dropped off the last page. They are closed but stay here and in the search.', $lang) .
+		' <a href="' . $config['root'] . $uri . '/">/' . $uri . '/</a> · <a href="' . $config['root'] . 'search.php?board=' . $uri . '">' . nichan_t('search', $lang) . '</a></p>';
 	if (!$rows)
-		$html .= '<p style="text-align:center"><em>' . ($en ? 'The archive is empty.' : 'Архів поки порожній.') . '</em></p>';
+		$html .= '<p style="text-align:center"><em>' . nichan_t('The archive is empty.', $lang) . '</em></p>';
 	else {
-		$html .= '<table class="modlog" style="width:100%"><tr><th>№</th><th>' . ($en ? 'Thread' : 'Нитка') . '</th><th>' . ($en ? 'Replies' : 'Відповідей') .
-			'</th><th>' . ($en ? 'Started' : 'Створено') . '</th></tr>';
+		$html .= '<table class="modlog" style="width:100%"><tr><th>№</th><th>' . nichan_t('Thread', $lang) . '</th><th>' . nichan_t('Replies', $lang) .
+			'</th><th>' . nichan_t('Started', $lang) . '</th></tr>';
 		foreach ($rows as $r) {
 			$title = trim((string)$r['subject']) !== '' ? $r['subject'] : nichan_plain_text($r['body_nomarkup'], 90);
 			$html .= '<tr><td><a href="' . $config['root'] . $uri . '/' . $config['dir']['res'] . $r['id'] . '.html">' . $r['id'] . '</a></td>' .
@@ -237,7 +227,7 @@ function nichan_archive_build_page($uri) {
 	file_write($config['dir']['home'] . $uri . '/archive.html', Element('page.html', array(
 		'config' => $config,
 		'search_board' => $uri,
-		'title' => ($en ? 'Archive' : 'Архів') . ' /' . $uri . '/',
+		'title' => nichan_t('Archive', $lang) . ' /' . $uri . '/',
 		'subtitle' => isset($board['title']) && $board['uri'] == $uri ? utf8tohtml($board['title']) : '',
 		'body' => $html,
 		'boardlist' => createBoardlist(),

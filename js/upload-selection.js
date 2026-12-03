@@ -149,8 +149,8 @@ $(function(){
 
   if (enabled_url || enabled_embed || can_draw || picker) {
     var en = window.nichan_lang === "en"; // (English on /int/)
-    $("<tr><th>"+(en ? "Select" : "Додати")+"</th><td id='upload_selection'></td></tr>").insertBefore("#upload");
-    var my_html = "<a href='javascript:void(0)' onclick='enable_file(); return false;'>"+(en ? "File" : "Файл")+"</a>";
+    $("<tr><th>"+window.nichanI18n.labels['Select']+"</th><td id='upload_selection'></td></tr>").insertBefore("#upload");
+    var my_html = "<a href='javascript:void(0)' onclick='enable_file(); return false;'>"+window.nichanI18n.labels['File']+"</a>";
     if (enabled_url) {
       my_html += " / <a href='javascript:void(0)' onclick='enable_url(); return false;'>"+_("Remote")+"</a>";
     }
@@ -158,7 +158,7 @@ $(function(){
       my_html += " / <a href='javascript:void(0)' onclick='enable_embed(); return false;'>"+_("Embed")+"</a>";
     }
     if (can_draw) {
-      my_html += " / <a href='#' data-nichan-draw aria-haspopup='dialog'>" + (en ? "Draw" : "Малювати") + "</a>";
+      my_html += " / <a href='#' data-nichan-draw aria-haspopup='dialog'>" + window.nichanI18n.labels['Draw'] + "</a>";
     }
     if (picker) {
       document.addEventListener('scroll', hideStickerPreview, true);
@@ -167,8 +167,8 @@ $(function(){
       document.addEventListener('keydown', hideStickerPreview);
       picker.id = 'nichan-sticker-list';
       picker.setAttribute('role', 'radiogroup');
-      picker.setAttribute('aria-label', en ? 'Stickers' : 'Стікери');
-      my_html += " / <a href='#nichan-sticker-list' data-nichan-stickers aria-controls='nichan-sticker-list' aria-expanded='false'>" + (en ? "Stickers" : "Стікери") + "</a>";
+      picker.setAttribute('aria-label', window.nichanI18n.labels['Stickers']);
+      my_html += " / <a href='#nichan-sticker-list' data-nichan-stickers aria-controls='nichan-sticker-list' aria-expanded='false'>" + window.nichanI18n.labels['Stickers'] + "</a>";
     }
     $("#upload_selection").html(my_html);
     $("#upload_selection [data-nichan-stickers]").on('click', function (event) {

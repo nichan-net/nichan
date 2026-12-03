@@ -7,6 +7,10 @@
 	<fieldset>
 		<legend>Увесь сайт</legend>
 		{% if can_close_site %}
+		<input type="hidden" name="snow_enabled" value="0">
+		<p><label><input type="checkbox" name="snow_enabled" value="1"{% if snow_enabled %} checked{% endif %}>
+			<strong>Увімкнути сніг на сайті</strong></label>
+			<br><span class="unimportant">Відвідувачі можуть вимкнути сніг у шапці. Коли сніг вимкнено для всіх, кнопка зникає.</span></p>
 		<p><label><input type="checkbox" name="site_closed" {% if site_closed %}checked{% endif %}>
 			<strong>Закрити можливість писати на всьому сайті</strong></label>
 			<br><span class="unimportant">Відвідувачі бачать замість форми «Адміністратор тимчасово закрив можливість писати на сайті».

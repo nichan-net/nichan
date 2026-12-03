@@ -1,4 +1,4 @@
-{% set en = config.locale starts with 'en' %}
+
 <form action="" method="post" enctype="multipart/form-data" data-paint-script="{{ nichan_asset(config.root ~ 'js/dead-paint/paint-tool.js')|e }}">
 	<input type="hidden" name="token" value="{{ token }}">
 	<input type="hidden" name="revision" value="{{ revision }}">
@@ -39,15 +39,15 @@
 		</tr>
 		{% for slot, file in images %}
 		<tr class="mod-image" data-source="{{ (config.uri_img ~ file.file)|e }}" data-width="{{ file.width|e }}" data-height="{{ file.height|e }}">
-			<th>{{ en ? 'Image' : 'Зображення' }} {{ slot + 1 }}</th>
+			<th>{{ nichan_t('Image')|e }} {{ slot + 1 }}</th>
 			<td>
 				<a href="{{ (config.uri_img ~ file.file)|e }}" target="_blank" rel="noopener">
 					<img class="mod-preview" style="max-width:90px;max-height:70px;vertical-align:middle" alt="{{ file.filename|e }}"
 						src="{{ (file.thumb == 'spoiler' ? config.root ~ config.spoiler_image : config.uri_thumb ~ file.thumb)|e }}">
 				</a>
-				<button type="button" class="mod-paint" hidden>{{ en ? 'Edit image' : 'Редагувати зображення' }}</button>
-				<label>{{ en ? 'Replace' : 'Замінити' }} <input type="file" name="replacement_{{ slot }}" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"></label>
-				<button type="button" class="mod-reset" hidden>{{ en ? 'Discard change' : 'Скасувати зміну' }}</button>
+				<button type="button" class="mod-paint" hidden>{{ nichan_t('Edit image')|e }}</button>
+				<label>{{ nichan_t('Replace')|e }} <input type="file" name="replacement_{{ slot }}" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"></label>
+				<button type="button" class="mod-reset" hidden>{{ nichan_t('Discard change')|e }}</button>
 				<small class="mod-pending" role="status"></small>
 			</td>
 		</tr>

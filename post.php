@@ -47,7 +47,7 @@ if (isset($_POST['delete'])) {
 
 	// guessing passwords: at most 10 wrong ones in 10 minutes from one IP
 	if (nichan_rate_count('delete', $_SERVER['REMOTE_ADDR'], 600) >= 10 && nichan_api_code('rate_limited'))
-		error(strpos($config['locale'], 'en') === 0 ? 'Too many wrong passwords. Try again later.' : 'Забагато неправильних паролів. Спробуйте трохи пізніше.');
+		error(nichan_t('Too many wrong passwords. Try again later.'));
 
 	// Pages are rebuilt once after all selected posts are gone (see rebuild_batch_begin()).
 	rebuild_batch_begin();
@@ -141,7 +141,7 @@ if (isset($_POST['delete'])) {
 
 	// at most 10 reports in 10 minutes from one IP (each goes to the moderators' Telegram chat)
 	if (nichan_rate_count('report', $_SERVER['REMOTE_ADDR'], 600) + count($report) > 10 && nichan_api_code('rate_limited'))
-		error(strpos($config['locale'], 'en') === 0 ? 'Too many reports. Try again later.' : 'Забагато скарг. Спробуйте трохи пізніше.');
+		error(nichan_t('Too many reports. Try again later.'));
 	
 	if (count($report) > $config['report_limit'])
 		error($config['error']['toomanyreports']);
@@ -238,7 +238,7 @@ if (isset($_POST['delete'])) {
 		$config['nichan_captcha'] = nichan_captcha_type_for($board['uri'], $_SERVER['REMOTE_ADDR']);
 		if ($config['nichan_captcha'] === 'unavailable') {
 			nichan_api_code('captcha_unavailable');
-			error(strpos($config['locale'], 'en') === 0 ? 'Captcha is temporarily unavailable. Please try again later.' : 'Капча тимчасово недоступна. Спробуйте дописати пізніше.');
+			error(nichan_t('Captcha is temporarily unavailable. Please try again later.'));
 		}
 		$config['recaptcha'] = $config['nichan_captcha'] === 'recaptcha';
 	}
@@ -246,12 +246,12 @@ if (isset($_POST['delete'])) {
 		// Checked with cURL: file_get_contents() of https URLs is often disabled on shared hosting,
 		// which made every post fail silently before.
 		if (!nichan_recaptcha_verify(isset($_POST['g-recaptcha-response']) ? (string)$_POST['g-recaptcha-response'] : '', $config['recaptcha_private']) && nichan_api_code('captcha'))
-			error(strpos($config['locale'], 'en') === 0 ? 'Please confirm that you are not a robot (reCAPTCHA).' : 'Підтвердіть, що ви не робот (reCAPTCHA).');
+			error(nichan_t('Please confirm that you are not a robot (reCAPTCHA).'));
 	}
 	// The site's own picture captcha (two words, Ukrainian or English).
 	if (!$mod && ($config['nichan_captcha'] === 'uk' || $config['nichan_captcha'] === 'en')) {
 		if (!nichan_captcha_check(isset($_POST['nichan_captcha_id']) ? $_POST['nichan_captcha_id'] : '', isset($_POST['nichan_captcha']) ? $_POST['nichan_captcha'] : '', $config['nichan_captcha']) && nichan_api_code('captcha'))
-			error(strpos($config['locale'], 'en') === 0 ? 'Wrong captcha. Type the two words from the new picture.' : 'Неправильна капча. Введіть два слова з нової картинки.');
+			error(nichan_t('Wrong captcha. Type the two words from the new picture.'));
 	}
 	// too many posts from this IP: a cooldown (inc/nichan-antispam.php)
 	nichan_flood_check($_SERVER['REMOTE_ADDR'], $post['op'], (bool)$mod);
@@ -300,7 +300,7 @@ if (isset($_POST['delete'])) {
 	if (!nichan_can_see_board($board['uri'], $staff))
 		error($config['error']['noboard']);
 	if (($closed = nichan_posting_closed($board['uri'])) && !$staff && nichan_api_code('closed'))
-		error(nichan_posting_closed_message($closed, strpos($config['locale'], 'en') === 0));
+		error(nichan_posting_closed_message($closed));
 
 	$is_tor = nichan_is_tor_request();
 	if ($is_tor) {
@@ -311,7 +311,7 @@ if (isset($_POST['delete'])) {
 	} elseif (defined('NICHAN_API')) {
 		foreach ($_FILES as $file) {
 			if (in_array($file['error'], array(UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE), true))
-				nichan_api_fail(413, 'file_too_big', strpos($config['locale'], 'en') === 0 ? 'The file is too big.' : 'Файл завеликий.');
+				nichan_api_fail(413, 'file_too_big', nichan_t('The file is too big.'));
 		}
 	}
 
@@ -632,17 +632,11 @@ if (isset($_POST['delete'])) {
 	if ($mod && isset($post['raw']) && $post['raw']) {
 		$post['body'] .= "\n<tinyboard raw html>1</tinyboard>";
 	}
-	if ($config['country_flags'] && (!$config['allow_no_country'] || !isset($_POST['no_country']))) {
-		if ($is_tor && in_array($board['uri'], array('int', 'pol'), true)) {
-			$geo_flag = array('t1', 'Tor');
-		} else {
-			$geo_flag = nichan_geo_flag($_SERVER['REMOTE_ADDR'], !empty($config['nichan_geo_mode']) && $config['nichan_geo_mode'] == 2,
-				isset($config['nichan_geo_text']) ? $config['nichan_geo_text'] : '', strpos($config['locale'], 'en') === 0 ? 'en' : 'uk');
-		}
-		if ($geo_flag) {
-			$post['body'] .= "\n<tinyboard flag>" . $geo_flag[0] . "</tinyboard>" .
-				"\n<tinyboard flag alt>" . utf8tohtml($geo_flag[1]) . "</tinyboard>";
-		}
+	$flag_choice = '';
+	if ($config['country_flags']) {
+		$flag_choice = $config['allow_no_country'] && isset($_POST['no_country']) ? 'hidden' : 'geo';
+		if ($flag_choice === 'geo')
+			$post['body'] .= nichan_post_geo_markup($_SERVER['REMOTE_ADDR'], $is_tor);
 	}
 
 	// «Спитати долю» (mod.php -> board): drawn here, kept as a modifier, so the text of a post can't fake it
@@ -661,7 +655,10 @@ if (isset($_POST['delete'])) {
 
 		$post['body'] .= "\n<tinyboard flag>" . strtolower($user_flag) . "</tinyboard>" .
 		"\n<tinyboard flag alt>" . $flag_alt . "</tinyboard>";
+		$flag_choice = 'custom';
 	}
+	if ($flag_choice !== '')
+		$post['body'] .= '<tinyboard nichan flag choice>' . $flag_choice . '</tinyboard>';
 
 	if ($config['allowed_tags'] && $post['op'] && isset($_POST['tag']) && isset($config['allowed_tags'][$_POST['tag']])) {
 		$post['body'] .= "\n<tinyboard tag>" . $_POST['tag'] . "</tinyboard>";
@@ -1162,7 +1159,7 @@ if (isset($_POST['delete'])) {
 	// nichan: some words are needed, and not a whole book
 	$appeal = trim(mb_substr((string)$_POST['appeal'], 0, 2000));
 	if ($appeal === '')
-		error(strpos($config['locale'], 'en') === 0 ? 'Write why the ban should be lifted.' : 'Напишіть, чому бан варто зняти.');
+		error(nichan_t('Write why the ban should be lifted.'));
 
 	$query = prepare("INSERT INTO ``ban_appeals`` VALUES (NULL, :ban_id, :time, :message, 0)");
 	$query->bindValue(':ban_id', $ban_id, PDO::PARAM_INT);

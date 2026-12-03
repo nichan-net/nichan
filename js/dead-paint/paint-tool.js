@@ -6,19 +6,7 @@
 (function ($) {
     'use strict';
 
-    const labels = {
-        'Apply (Enter)': 'Застосувати (Enter)', Apply: 'Застосувати', 'Block size': 'Розмір блока',
-        Brush: 'Пензель', 'Cancel (Esc)': 'Скасувати (Esc)', Cancel: 'Скасувати', Circle: 'Еліпс',
-        Clear: 'Очистити', Close: 'Закрити', Color: 'Колір', 'Could not load image.': 'Не вдалося відкрити зображення.',
-        Done: 'Готово', Duplicate: 'Дублювати', 'Duplicate / Stamp (Alt/Shift+drag)': 'Дублювати / штамп (Alt/Shift і перетягування)',
-        'Enter text:': 'Введіть текст', Eraser: 'Гумка', Fill: 'Заливка', 'Flip H': 'По горизонталі',
-        'Flip V': 'По вертикалі', 'Flip horizontal': 'Віддзеркалити по горизонталі', 'Flip vertical': 'Віддзеркалити по вертикалі',
-        'Gap Close': 'Замикання розривів', Height: 'Висота', Line: 'Лінія', Load: 'Відкрити зображення',
-        Opacity: 'Непрозорість', Pixelate: 'Пікселізація', Rectangle: 'Прямокутник', Redo: 'Повторити',
-        Resize: 'Змінити розмір', Save: 'Зберегти PNG', Selection: 'Виділення', Size: 'Розмір',
-        Smoothing: 'Згладжування', Taper: 'Звуження', Text: 'Текст', Tolerance: 'Допуск', Undo: 'Скасувати дію', Width: 'Ширина'
-    };
-    function _(label) { return window.nichan_lang === 'en' ? label : (labels[label] || label); }
+    function _(label) { return window.nichanI18n.paint[label] || label; }
     const maxSide = 2000;
 
     function escapeHtml(text) {

@@ -116,7 +116,7 @@ function nichan_push_subscribe($endpoint, $p256dh, $auth, $lang) {
 	$query->bindValue(':e', $endpoint);
 	$query->bindValue(':p', $p256dh);
 	$query->bindValue(':a', $auth);
-	$query->bindValue(':l', $lang === 'en' ? 'en' : 'uk');
+	$query->bindValue(':l', nichan_language($lang));
 	$query->bindValue(':t', time(), PDO::PARAM_INT);
 	$query->bindValue(':t2', time(), PDO::PARAM_INT);
 	$query->execute() or error(db_error($query));
@@ -186,14 +186,14 @@ function nichan_push_replies($board_uri, array $post) {
 		if (isset($seen[$sub['id']]) || (isset($ips[$answered]) && $ips[$answered] === $_SERVER['REMOTE_ADDR']))
 			continue;
 		$seen[$sub['id']] = true;
-		$en = $sub['lang'] === 'en';
+		$lang = $sub['lang'];
 		if ($nichan_push_queue === null) {
 			$nichan_push_queue = array();
 			register_shutdown_function('nichan_push_flush');
 		}
 		$nichan_push_queue[] = array($sub, array(
-			'title' => $en ? "Reply to your post /$board_uri/ No.$answered" : "Відповідь на ваш допис /$board_uri/ №$answered",
-			'body' => $text !== '' ? $text : ($en ? '(picture)' : '(картинка)'),
+			'title' => sprintf(nichan_t('Reply to your post /%1$s/ No.%2$d', $lang), $board_uri, $answered),
+			'body' => $text !== '' ? $text : nichan_t('(picture)', $lang),
 			'url' => $url,
 			'tag' => "nichan-$board_uri-$thread",
 		));

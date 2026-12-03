@@ -103,11 +103,7 @@
     {% if not no_post_form %}
     <div class="createbutton">
         <center><a href="javascript:unhide('hiddenform');">[
-            	{% if config.int_board %}
-	                Create thread
-	            {% else %}
-	                Створити нитку
-	            {% endif %}
+                {{ nichan_t('Create thread')|e }}
 	            ]</a></center>
     </div>
     <div id="hiddenform" class="hidden"> 
@@ -128,12 +124,12 @@
 	{% if config.global_message %}<hr /><div class="blotter">{{ config.global_message }}</div>{% endif %}
 	<hr />
 		{% if config.catalog_link and not no_post_form %}
-		 |  <a href="{{ config.root }}{{ board.dir }}{{ config.catalog_link }}">{{ config.locale starts with 'en' ? 'Catalog' : 'Каталог' }}</a>
-		 |  <a href="{{ config.root }}{{ board.dir }}archive.html">{{ config.locale starts with 'en' ? 'Archive' : 'Архів' }}</a>
+		 |  <a href="{{ config.root }}{{ board.dir }}{{ config.catalog_link }}">{{ nichan_t('Catalog')|e }}</a>
+		 |  <a href="{{ config.root }}{{ board.dir }}archive.html">{{ nichan_t('Archive')|e }}</a>
 		{# the board's look (js/nichan.js: setupBoardView), remembered in the browser #}
-		<span class="nichan-view-switch" style="display:none"> |  {{ config.locale starts with 'en' ? 'View' : 'Вигляд' }}: <a href="javascript:void(0)" class="nichan-view-toggle"></a></span>
+		<span class="nichan-view-switch" style="display:none"> |  {{ nichan_t('View')|e }}: <a href="javascript:void(0)" class="nichan-view-toggle"></a></span>
 		{# «Хто тут?»: shown by js/nichan.js when someone else is on the board too #}
-		<span class="nichan-whohere" style="display:none"> |  <a href="javascript:void(0)" class="nichan-whohere-btn">{{ config.locale starts with 'en' ? "Who's here?" : 'Хто тут?' }}</a></span>
+		<span class="nichan-whohere" style="display:none"> |  <a href="javascript:void(0)" class="nichan-whohere-btn">{{ nichan_t('Who\'s here?')|e }}</a></span>
 		<div class="nichan-whohere-list" style="display:none"></div>
 		{% endif %}
 
@@ -157,20 +153,20 @@
 	<div class="nichan-board-end" id="board-end">
         <div class="nichan-board-nav">
             {% if no_post_form %}<div class="nichan-ukko-status" role="status"></div>{% endif %}
-            {% if pages %}<nav aria-label="{{ config.locale starts with 'en' ? 'Board pages' : 'Сторінки дошки' }}">
+            {% if pages %}<nav aria-label="{{ nichan_t('Board pages')|e }}">
                 {% set current = 0 %}{% for page in pages if page.selected %}{% set current = page.num - 1 %}{% endfor %}
-                {% set prev_label = config.locale starts with 'en' ? 'Previous' : 'Попередня' %}
+                {% set prev_label = nichan_t('Previous') %}
                 {% if current > 0 %}<a rel="prev" href="{{ pages[current - 1].link|e }}">{{ prev_label }}</a>{% else %}<span aria-disabled="true">{{ prev_label }}</span>{% endif %}
                 [ {% for page in pages %}{% if page.selected %}<span aria-current="page">{{ page.num }}</span>{% else %}<a href="{{ page.link|e }}"{% if loop.index0 == current + 1 %} rel="next"{% endif %}>{{ page.num }}</a>{% endif %}{% if not loop.last %} / {% endif %}{% endfor %} ]
-                {% if config.catalog_link and not no_post_form %} | <a href="{{ config.root }}{{ board.dir }}{{ config.catalog_link }}">{{ config.locale starts with 'en' ? 'Catalog' : 'Каталог' }}</a> | <a href="{{ config.root }}{{ board.dir }}archive.html">{{ config.locale starts with 'en' ? 'Archive' : 'Архів' }}</a>{% endif %}
+                {% if config.catalog_link and not no_post_form %} | <a href="{{ config.root }}{{ board.dir }}{{ config.catalog_link }}">{{ nichan_t('Catalog')|e }}</a> | <a href="{{ config.root }}{{ board.dir }}archive.html">{{ nichan_t('Archive')|e }}</a>{% endif %}
             </nav>{% endif %}
             {% if not no_post_form %}
             {% set en = config.locale starts with 'en' %}
             {% set stats = nichan_cached_board_stats(board.uri) %}
             <div class="nichan-visit-stats">
-                <div class="nichan-online" style="display:none">{{ en ? 'On the board now' : 'Зараз на дошці' }}: <strong data-online="board"></strong></div>
-                <div{% if stats.per_hour is not defined %} hidden{% endif %}>{{ en ? 'Board speed' : 'Швидкість дошки' }}: <strong class="nichan-live-hour" data-board="{{ board.uri|e }}"{% if en %} data-dot="1"{% endif %}>{% if stats.per_hour is defined %}{{ stats.per_hour|number_format(2, en ? '.' : ',', '') }}{% endif %}</strong> {{ en ? 'posts per hour' : 'дописів на годину' }}</div>
-                <div class="nichan-online" style="display:none">{{ en ? 'Visitors of the board in the last 24 hours' : 'За останні 24 години дошку відвідали' }}: <strong data-online="board24"></strong></div>
+                <div class="nichan-online" style="display:none">{{ nichan_t('On the board now')|e }}: <strong data-online="board"></strong></div>
+                <div{% if stats.per_hour is not defined %} hidden{% endif %}>{{ nichan_t('Board speed')|e }}: <strong class="nichan-live-hour" data-board="{{ board.uri|e }}"{% if en %} data-dot="1"{% endif %}>{% if stats.per_hour is defined %}{{ stats.per_hour|number_format(2, en ? '.' : ',', '') }}{% endif %}</strong> {{ nichan_t('posts per hour')|e }}</div>
+                <div class="nichan-online" style="display:none">{{ nichan_t('Visitors of the board in the last 24 hours')|e }}: <strong data-online="board24"></strong></div>
             </div>{% endif %}
         </div>
         <div class="nichan-theme-slot"></div>
@@ -185,25 +181,22 @@
 			{% if config.alert_board %}
 <div id="bottom" style="display: block;">
     <div id="notice">
+        {% set notice_lang = config.locale starts with 'en' ? 'uk' : nichan_language(config.locale) %}
         <center>
-        <h3>Попередження / Notice</h3>
-            <p>Натискаючи на кнопку "Згоден", ви підтверджуєте, що:</p>
-            <p>By pressing "Accept" you confirm that:</p>
+        <h3>{{ nichan_t('Notice', notice_lang)|e }} / {{ nichan_t('Notice', 'en')|e }}</h3>
+            <p>{{ nichan_t('By pressing "Accept" you confirm that:', notice_lang)|e }}</p>
+            <p>{{ nichan_t('By pressing "Accept" you confirm that:', 'en')|e }}</p>
         </center>
         <ul>
-            <li>Вам 18 років або старше.</li>
-            <li>
-                Ви прочитали <a href="/rules.php" target="_blank" style="color:#0000EE;">правила</a> і згодні з ними.
-            </li>
-            <li>You are 18 or older.</li>
-            <li>
-                You read <a href="/intrules.php" target="_blank" style="color:#0000EE;">the rules</a> and agree with them.
-            </li>
+            {% for language in [notice_lang, 'en'] %}
+            <li>{{ nichan_t('You are 18 or older.', language)|e }}</li>
+            <li>{{ nichan_t('You read', language)|e }} <a href="{{ config.root }}{{ language == 'en' ? 'intrules.php' : 'rules.php' }}" target="_blank" style="color:#0000EE;">{{ nichan_t('the rules', language)|e }}</a> {{ nichan_t('and agree with them.', language)|e }}</li>
+            {% endfor %}
         </ul>
         <center>
         <div id="opcoes">
-            <input id="accept" type="button" class="btn" value="Згоден/Accept">
-            <input id="notaccept" type="button" class="btn" value="Не згоден/Decline">
+            <input id="accept" type="button" class="btn" value="{{ nichan_t('Accept', notice_lang)|e }}/{{ nichan_t('Accept', 'en')|e }}">
+            <input id="notaccept" type="button" class="btn" value="{{ nichan_t('Decline', notice_lang)|e }}/{{ nichan_t('Decline', 'en')|e }}">
         </div>
         </center>
     </div>

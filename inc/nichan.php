@@ -10,7 +10,7 @@
 
 defined('TINYBOARD') or exit;
 
-define('NICHAN_SCHEMA_VERSION', 23);
+define('NICHAN_SCHEMA_VERSION', 24);
 
 // Board visibility levels (``boards``.`visibility`).
 define('NICHAN_VISIBILITY_PUBLIC', 0);
@@ -91,6 +91,7 @@ function nichan_column_exists($table, $column) {
  * Every step checks before it changes anything, so running it again is harmless.
  */
 function nichan_migrate($verbose = false) {
+	global $config;
 	$log = function ($msg) use ($verbose) { if ($verbose) echo $msg, "\n"; };
 
 	query('CREATE TABLE IF NOT EXISTS ``nichan_settings`` (
@@ -154,7 +155,6 @@ function nichan_migrate($verbose = false) {
 	// Telegram bot token and chat move into the database (mod.php -> Board settings -> Integration);
 	// the values in inc/instance-config.php are only used for this first copy.
 	if (nichan_setting('telegram_bot_token') === null) {
-		global $config;
 		nichan_set_setting('telegram_bot_token', isset($config['telegram']['bot_token']) ? (string)$config['telegram']['bot_token'] : '');
 		nichan_set_setting('telegram_chat_id', isset($config['telegram']['chat_id']) ? (string)$config['telegram']['chat_id'] : '');
 	}
@@ -235,7 +235,7 @@ function nichan_migrate($verbose = false) {
 		`endpoint` VARCHAR(1000) CHARACTER SET ascii NOT NULL,
 		`p256dh` VARCHAR(100) CHARACTER SET ascii NOT NULL,
 		`auth` VARCHAR(40) CHARACTER SET ascii NOT NULL,
-		`lang` VARCHAR(2) CHARACTER SET ascii NOT NULL DEFAULT \'uk\',
+		`lang` VARCHAR(8) CHARACTER SET ascii NOT NULL DEFAULT \'uk\',
 		`created` INT UNSIGNED NOT NULL,
 		`seen` INT UNSIGNED NOT NULL,
 		`fails` INT UNSIGNED NOT NULL DEFAULT 0,
@@ -405,6 +405,12 @@ function nichan_migrate($verbose = false) {
 		query('ALTER TABLE ``nichan_trips`` DROP INDEX `ip`, CHANGE COLUMN `ip` `ips` TEXT CHARACTER SET ascii NULL') or error(db_error());
 		$log('nichan_trips.ip converted to an address list');
 	}
+
+	// v24: keep the full installed locale (e.g. pt_BR) for offline notifications.
+	$push_lang = prepare('SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND COLUMN_NAME = \'lang\'');
+	$push_lang->execute(array(':table' => $config['db']['prefix'] . 'nichan_push_subs')) or error(db_error());
+	if ((int)$push_lang->fetchColumn() < 8)
+		query("ALTER TABLE ``nichan_push_subs`` MODIFY `lang` VARCHAR(8) CHARACTER SET ascii NOT NULL DEFAULT 'uk'") or error(db_error());
 
 	// Board rows are cached; drop the cached copies so the new columns show up.
 	if (class_exists('Cache'))
@@ -609,12 +615,10 @@ function nichan_posting_closed($uri) {
 	return false;
 }
 
-function nichan_posting_closed_message($why, $english = false) {
+function nichan_posting_closed_message($why, $lang = null) {
 	if ($why == 'site')
-		return $english ? 'The administrator has temporarily closed posting on the whole site.'
-			: 'Адміністратор тимчасово закрив можливість писати на сайті.';
-	return $english ? 'The administrator has closed posting on this board.'
-		: 'Адміністратор закрив можливість писати у цій дошці.';
+		return nichan_t('The administrator has temporarily closed posting on the whole site.', $lang);
+	return nichan_t('The administrator has closed posting on this board.', $lang);
 }
 
 /*
@@ -635,6 +639,7 @@ function nichan_board_status_script(array $uris) {
 			'boards' => (object)$types, 'country' => in_array('*', $country, true) ? array('*') : array_values(array_intersect($country, $uris))),
 		'translate' => array_values(array_filter($uris, 'nichan_board_translate_on')),
 		'view' => (string)nichan_setting('board_view_default', 'standard'),
+		'snow' => (bool)nichan_setting('snow_enabled', 1),
 		'banners' => (object)$banners, 'bannerLinks' => (object)$links
 	);
 	return 'window.nichanStatus = ' . json_encode($status, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . ";\n";
@@ -735,7 +740,7 @@ function after_open_board() {
 	$config['nichan_geo_text'] = nichan_board_geo_text($uri);
 	// The country database's licence (CC BY 4.0) asks for a credit where the flags are shown.
 	if ($config['country_flags'])
-		$config['footer'][] = (strpos($config['locale'], 'en') === 0 ? 'IP geolocation by ' : 'IP-геолокація: ') .
+		$config['footer'][] = (nichan_t('IP geolocation by ')) .
 			'<a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a>';
 	$config['user_flag'] = nichan_board_flags_on($uri);
 	if ($config['country_flags'] || $config['user_flag'])
@@ -810,12 +815,12 @@ function nichan_deleted_file_image($actor, $config) {
 	$english = strpos($config['locale'], 'en') === 0;
 	if ($actor === 'mod' || $actor === 'user') {
 		$alt = $actor === 'mod'
-			? ($english ? 'File deleted by a moderator' : 'Файл видалено модератором')
-			: ($english ? 'File deleted by the author' : 'Файл видалено автором');
+			? (nichan_t('File deleted by a moderator'))
+			: (nichan_t('File deleted by the author'));
 		return array('src' => $config['dir']['static'] . 'file-deleted-' . $actor . ($english ? '-en.png' : '.png'), 'alt' => $alt);
 	}
 	// Older posts only recorded that the file was deleted.
-	return array('src' => null, 'alt' => $english ? 'File deleted' : 'Файл видалено');
+	return array('src' => null, 'alt' => nichan_t('File deleted'));
 }
 
 // Keep the original URL directory so relative references inside stylesheets still work.
@@ -1029,10 +1034,9 @@ function nichan_ban_appeal_state($ban_id) {
 // What a banned poster whose ban was appealed gets instead of the ban page again (post.php, checkBan()).
 function nichan_ban_appeal_message($state) {
 	global $config;
-	$en = strpos($config['locale'], 'en') === 0;
 	if ($state === 'pending')
-		return $en ? 'Your ban appeal is still under review.' : 'Ваше оскарження бану досі на розгляді.';
-	return $en ? 'Your ban appeal was rejected.' : 'Ваше оскарження бану було відхилене.';
+		return nichan_t('Your ban appeal is still under review.');
+	return nichan_t('Your ban appeal was rejected.');
 }
 
 // «Спитати долю» in the post form (mod.php?/nichan-board/<uri>; off until switched on).

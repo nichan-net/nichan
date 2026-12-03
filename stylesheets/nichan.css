@@ -594,3 +594,28 @@ html.nichan-text-scaled div.box-wrap img { zoom: calc(1 / var(--nichan-text, 1))
 	.nichan-front { grid-template-columns: var(--nichan-side) minmax(0, 1fr) var(--nichan-side); }
 	.nichan-front > .box-wrap { width: 100%; justify-self: center; }
 }
+.nichan-bump-alert { color: #df3636; }
+.nichan-bump-warning[hidden] { display: none !important; }
+.nichan-bump-warning td { text-align: center; }
+.pages .nichan-snow-toggle {
+	background: none; border: 0; margin: 0; padding: 0; color: inherit;
+	font: inherit; line-height: 1; cursor: pointer; vertical-align: baseline;
+}
+.pages .nichan-snow-toggle[aria-pressed="false"] { opacity: .65; }
+body.nichan-snow-on { isolation: isolate; }
+.nichan-snow-layer { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.nichan-snow-layer::before, .nichan-snow-layer::after {
+	content: ""; position: absolute; inset: -240px -10px 0;
+	background-image: radial-gradient(circle at 17% 12%, #e1edf2 1px, #8497ac99 1.6px, transparent 2px),
+		radial-gradient(circle at 72% 55%, #f4f9fc 1.3px, #9aadc188 2px, transparent 2.5px),
+		radial-gradient(circle at 38% 87%, #c4d5e2 1px, transparent 1.8px);
+	background-size: 193px 240px; opacity: .62;
+	animation: nichan-snowfall 9s linear infinite;
+}
+.nichan-snow-layer::after { background-size: 257px 240px; opacity: .4; animation-duration: 14s; animation-delay: -6s; }
+@keyframes nichan-snowfall {
+	from { transform: translate(0, 0); }
+	50% { transform: translate(8px, 120px); }
+	to { transform: translate(0, 240px); }
+}
+@media print { .nichan-snow-toggle, .nichan-snow-layer { display: none; } }

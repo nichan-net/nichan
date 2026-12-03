@@ -19,18 +19,19 @@ $(document).ready(function(){
 		// Previously generated thread pages have no slot beside the return link.
 		el = $('<div id="thread_stats"></div>').insertBefore($('.boardlist.bottom, footer').first());
 	}
-	el.prepend(_('сторінка:')+' <span id="thread_stats_page">?</span>');
+	el.prepend(window.nichanI18n.labels['page:']+' <span id="thread_stats_page">?</span>');
 	if (IDsupport){
 		el.prepend('<span id="thread_stats_uids">0</span> UIDs |&nbsp;');
 	}
-	el.prepend(''+_('зображень:')+' <span id="thread_stats_images">0</span> |&nbsp;');
-	el.prepend(_('Дописів:')+' <span id="thread_stats_posts">0</span> |&nbsp;');
+	el.prepend(''+window.nichanI18n.labels['images:']+' <span id="thread_stats_images">0</span> |&nbsp;');
+	el.prepend(window.nichanI18n.labels['Posts:']+' <span id="thread_stats_posts">0</span> |&nbsp;');
 	// The fetched thread includes the full reply count even on the last-50 view.
 	$(document).on('thread_refreshed', function (event, snapshot) {
 		if (!snapshot) return;
 		var line = el.find('.nichan-bump-remaining');
 		if (!line.length) line = $('<div class="nichan-bump-remaining"></div>').appendTo(el);
-		line.text(snapshot.textContent).attr('data-replies', snapshot.getAttribute('data-replies'));
+		line.replaceWith(snapshot.cloneNode(true));
+		$('form[name="post"] .nichan-bump-warning').prop('hidden', !snapshot.querySelector('.nichan-bump-alert'));
 		$('#thread_stats_posts').text(snapshot.getAttribute('data-replies'));
 	});
 	function update_thread_stats(){

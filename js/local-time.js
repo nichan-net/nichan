@@ -25,19 +25,9 @@ onready(function(){
 	};
 
 	// nichan: "(5 хвилин тому)" after the date, in whole units only; kept up to date every half a minute
-	var en = window.nichan_lang === 'en';
-	var units = en ? [
-		['second', 'seconds'], ['minute', 'minutes'], ['hour', 'hours'], ['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']
-	] : [
-		['секунду', 'секунди', 'секунд'], ['хвилину', 'хвилини', 'хвилин'], ['годину', 'години', 'годин'], ['день', 'дні', 'днів'],
-		['тиждень', 'тижні', 'тижнів'], ['місяць', 'місяці', 'місяців'], ['рік', 'роки', 'років']
-	];
-	var plural = function(n, forms) {
-		if (en)
-			return forms[n === 1 ? 0 : 1];
-		var d = n % 10, h = n % 100;
-		return forms[d === 1 && h !== 11 ? 0 : d >= 2 && d <= 4 && (h < 10 || h >= 20) ? 1 : 2];
-	};
+	var time = window.nichanI18n.time;
+	var units = ['second', 'minute', 'hour', 'day', 'week', 'month', 'year'];
+	var rules = new Intl.PluralRules(window.nichan_lang.replace('_', '-'));
 	var ago = function(t) {
 		var s = Math.max(0, Math.floor((Date.now() - t.getTime()) / 1000)), n, u;
 		if (s < 60) { n = s; u = 0; }
@@ -47,7 +37,8 @@ onready(function(){
 		else if (s < 30 * 86400) { n = Math.floor(s / (7 * 86400)); u = 4; }
 		else if (s < 365 * 86400) { n = Math.floor(s / (30 * 86400)); u = 5; }
 		else { n = Math.floor(s / (365 * 86400)); u = 6; }
-		return n + ' ' + plural(n, units[u]) + (en ? ' ago' : ' тому');
+		var words = time.units[units[u]];
+		return time.ago.replace('%s', n + ' ' + (words[rules.select(n)] || words.other));
 	};
 	var update_ago = function() {
 		var spans = document.querySelectorAll('time[data-local] .nichan-ago');
@@ -70,7 +61,7 @@ onready(function(){
 			times[i].innerHTML =
 				// date
 				zeropad(t.getDate(), 2) + "/" + zeropad(t.getMonth() + 1, 2) + "/" + t.getFullYear().toString().substring(2) +
-				" (" + [_("Нд"), _("Пн"), _("Вт"), _("Ср"), _("Чт"), _("Пт"), _("Сб"), _("Нд")][t.getDay()]  + ") " +
+				" (" + time.days[t.getDay()]  + ") " +
 				// time
 				zeropad(t.getHours(), 2) + ":" + zeropad(t.getMinutes(), 2) + ":" + zeropad(t.getSeconds(), 2) +
 				' <span class="nichan-ago">(' + ago(t) + ')</span>';

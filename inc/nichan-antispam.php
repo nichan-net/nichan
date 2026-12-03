@@ -112,7 +112,7 @@ function nichan_word_filters_post(array &$post, $is_staff) {
 	$texts = array('subject' => (string)$post['subject'], 'body' => (string)$post['body']);
 	$block = nichan_word_filters_apply($texts, !$is_staff);
 	if ($block)
-		error(strpos($config['locale'], 'en') === 0 ? 'Your post contains a blacklisted word.' : 'Пост містить слово з чорного списку.');
+		error(nichan_t('Your post contains a blacklisted word.'));
 	$post['subject'] = $texts['subject'];
 	$post['body'] = $texts['body'];
 }

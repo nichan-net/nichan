@@ -29,7 +29,7 @@
 			var inMod = {% if mod %}true{% else %}false{% endif %};
 			var modRoot="{{ config.root }}"+(inMod ? "{{ config.file_mod }}?/" : "");
 			var nichan_board = "{{ board.uri|default("") }}";
-			var nichan_lang = "{{ (portal_section ? portal_en : config.locale starts with 'en') ? 'en' : 'uk' }}";
+			var nichan_lang = "{{ nichan_language(config.locale)|e('js') }}";
 			var nichan_site_host = "{{ config.nichan_site.host|e("js") }}";
 			var nichan_site_name = "{{ (config.locale starts with "en" ? config.nichan_site.name_en : config.nichan_site.name)|e("js") }}";
 		</script>
@@ -81,6 +81,7 @@
   document.addEventListener('DOMContentLoaded', initYouTubeVideos);
 </script>
 		{# main.js applies the style the visitor picked, so every page loads it. #}
+		<script src="{{ nichan_asset(config.root ~ 'js/locale/' ~ nichan_language(config.locale) ~ '.js') }}"></script>
 		<script type="text/javascript" src="{{ config.url_javascript }}"></script>
 		{# The front page only needs site status when nichan.js initializes its controls. #}
 		{% set defer_front_status = is_front_page and not nojavascript and not config.additional_javascript_compile %}
@@ -111,7 +112,7 @@
 			if (link) {
 				var a = document.createElement('a'); a.href = link;
 				if (/^https?:$/.test(a.protocol)) {
-					a.className = 'nichan-banner-link'; img.alt = (window.nichan_lang === 'en' ? 'Open ' : 'Перейти до ') + link;
+					a.className = 'nichan-banner-link'; img.alt = window.nichanI18n.labels['Open '] + link;
 					a.appendChild(img); node = a;
 				}
 			}

@@ -15,20 +15,9 @@ if ($board_uri !== '' && !isset($all[$board_uri])) {
 		$board_uri = '';
 }
 
-$en = $board_uri === 'int' || ($_GET['lang'] ?? '') === 'en';
-if ($en)
-	$config['locale'] = 'en';
-$L = $en ? array(
-	'title' => 'Search', 'all' => 'All boards', 'go' => 'Search', 'short' => 'Type at least 3 letters.',
-	'none' => 'Nothing found.', 'older' => 'Older results', 'limit' => 'Too many searches. Try again in a minute or two.',
-	'hint' => 'Posts that contain all the words, newest first. Case does not matter.', 'ph' => 'words to search for',
-	'op' => 'thread', 'shown' => 'Showing %d results', 'more' => '(there are older ones below)',
-) : array(
-	'title' => 'Пошук', 'all' => 'Усі дошки', 'go' => 'Шукати', 'short' => 'Введіть щонайменше 3 літери.',
-	'none' => 'Нічого не знайдено.', 'older' => 'Старіші результати', 'limit' => 'Забагато пошуків. Спробуйте ще раз за хвилину-дві.',
-	'hint' => 'Дописи, де є всі слова, спершу новіші. Регістр не важливий.', 'ph' => 'слова для пошуку',
-	'op' => 'нитка', 'shown' => 'Знайдено %d', 'more' => '(нижче є старіші)',
-);
+$lang = isset($_GET['lang']) ? nichan_language($_GET['lang']) : nichan_board_language($board_uri);
+$config['locale'] = $lang;
+$L = nichan_catalog($lang)['search'];
 
 $q = isset($_GET['q']) && is_string($_GET['q']) ? trim(preg_replace('/\s+/u', ' ', $_GET['q'])) : '';
 $q = mb_substr($q, 0, 100);
@@ -103,7 +92,7 @@ ob_start();
 </style>
 <div class="nichan-search">
 	<form method="get" action="<?= $config['root'] ?>search.php">
-		<?php if ($en): ?><input type="hidden" name="lang" value="en"><?php endif; ?>
+		<?php if ($lang !== 'uk'): ?><input type="hidden" name="lang" value="<?= htmlspecialchars($lang, ENT_QUOTES) ?>"><?php endif; ?>
 		<input type="search" name="q" value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>" placeholder="<?= $L['ph'] ?>" maxlength="100" autofocus>
 		<select name="board">
 			<option value=""><?= $L['all'] ?></option>
@@ -146,7 +135,7 @@ ob_start();
 	</div>
 	<?php endforeach; ?>
 	<?php if ($next_cursor): ?>
-	<p style="text-align:center"><a href="?<?= htmlspecialchars(http_build_query(array('q' => $q, 'board' => $board_uri, 'before' => $next_cursor, 'lang' => $en ? 'en' : null))) ?>"><?= $L['older'] ?> →</a></p>
+	<p style="text-align:center"><a href="?<?= htmlspecialchars(http_build_query(array('q' => $q, 'board' => $board_uri, 'before' => $next_cursor, 'lang' => $lang))) ?>"><?= $L['older'] ?> →</a></p>
 	<?php endif; ?>
 <?php endif; ?>
 </div>
@@ -156,7 +145,6 @@ $body = ob_get_clean();
 header('X-Robots-Tag: noindex');
 echo Element('portal.html', array(
 	'portal_section' => 'search',
-	'portal_en' => $en,
 	'config' => $config,
 	'title' => $L['title'],
 	'subtitle' => '',

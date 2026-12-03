@@ -28,7 +28,7 @@ if ($type !== 'uk' && $type !== 'en') {
 // every picture costs drawing and a database row: at most 30 in 10 minutes from one IP
 if (nichan_rate_count('captcha', $_SERVER['REMOTE_ADDR'], 600) >= 30) {
 	http_response_code(429);
-	echo json_encode(array('error' => $type === 'en' ? 'Too many pictures. Try again in a few minutes.' : 'Забагато картинок. Спробуйте за кілька хвилин.'));
+	echo json_encode(array('error' => nichan_t('Too many pictures. Try again in a few minutes.', $type)));
 	exit;
 }
 nichan_rate_hit('captcha', $_SERVER['REMOTE_ADDR']);

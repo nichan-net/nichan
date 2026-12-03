@@ -33,9 +33,9 @@ function nichan_site_defaults() {
 }
 
 // Used by Twig and by the standalone video player (which does not boot the board engine).
-function nichan_footer($config = array(), $en = null) {
-	if ($en === null)
-		$en = strpos($config['locale'] ?? '', 'en') === 0;
+function nichan_footer($config = array(), $lang = null) {
+	$lang = nichan_language($lang ?? ($config['locale'] ?? null));
+	$en = substr($lang, 0, 2) === 'en';
 	$site = isset($config['nichan_site']) ? $config['nichan_site'] : nichan_site_defaults();
 	$lines = isset($site['footer_lines']) ? $site['footer_lines'] : explode("\n", $site['footer']);
 	$root = isset($config['root']) ? $config['root'] : '/';
@@ -50,23 +50,23 @@ function nichan_footer($config = array(), $en = null) {
 		<div>
 			<?php foreach ($lines as $line): ?>
 				<?php if ($line === 'Нічан - ' . NICHAN_ENGINE_TAGLINE): ?>
-					<a href="https://github.com/nichan-net/nichan"><?= $en ? 'Nichan' : 'Нічан' ?></a><?= $en ? ' is a full-featured imageboard engine.' : ' - ' . NICHAN_ENGINE_TAGLINE ?><br>
+					<a href="https://github.com/nichan-net/nichan"><?= nichan_t('Nichan', $lang) ?></a><?= nichan_t(' is a full-featured imageboard engine.', $lang) ?><br>
 				<?php else: ?>
 					<?= $escape($line) ?><br>
 				<?php endif; ?>
 			<?php endforeach; ?>
-			<?= $en ? 'Built in Ukraine with' : 'Вітчизняна розробка на базі' ?> <a href="https://github.com/Stewart-Companies/Tinyboard">Tinyboard</a> <?= $en ? 'and' : 'і' ?> <a href="https://github.com/vichan-devel/vichan">Vichan</a>
+			<?= nichan_t('Built in Ukraine with', $lang) ?> <a href="https://github.com/Stewart-Companies/Tinyboard">Tinyboard</a> <?= nichan_t('and', $lang) ?> <a href="https://github.com/vichan-devel/vichan">Vichan</a>
 		</div>
 		<?php foreach ($notes as $note): if ($note === '') continue; ?>
-		<p><?= $en && $note === $disclaimer ? 'The site administration is not responsible for what users post here.' : $note ?></p>
+		<p><?= $note === $disclaimer ? nichan_t('The site administration is not responsible for what users post here.', $lang) : $note ?></p>
 		<?php endforeach; ?>
-		<div class="nichan-footer-apps"><a href="<?= $escape($root) ?>"><?= $escape($en ? $site['name_en'] : $site['name']) ?> <?= $en ? 'web app' : 'веб-апп' ?></a>
-			<?php if ($config['nichan_link_android_app'] ?? is_file(dirname(__DIR__) . '/app/nichan_base.apk')): ?><a href="<?= $escape(rtrim($site['public_url'], '/')) ?>/app/nichan_base.apk"><?= $en ? 'Android app' : 'Андроїд-застосунок' ?></a><?php endif; ?></div>
+		<div class="nichan-footer-apps"><a href="<?= $escape($root) ?>"><?= $escape($en ? $site['name_en'] : $site['name']) ?> <?= nichan_t('web app', $lang) ?></a>
+			<?php if ($config['nichan_link_android_app'] ?? is_file(dirname(__DIR__) . '/app/nichan_base.apk')): ?><a href="<?= $escape(rtrim($site['public_url'], '/')) ?>/app/nichan_base.apk"><?= nichan_t('Android app', $lang) ?></a><?php endif; ?></div>
 	</div>
-	<nav class="nichan-footer-nav" aria-label="<?= $en ? 'Site sections' : 'Розділи сайту' ?>">
-		<a href="<?= $escape($root) ?>statistics.php"><?= $en ? 'Statistics' : 'Статистика' ?></a>
-		<a href="<?= $escape($root . ($en ? 'intrules.php' : 'rules.php')) ?>"><?= $en ? 'About us' : 'Про нас' ?></a>
-		<a href="<?= $escape($root) ?>extras.php"><?= $en ? 'Extras' : 'Цікавинки' ?></a>
+	<nav class="nichan-footer-nav" aria-label="<?= nichan_t('Site sections', $lang) ?>">
+		<a href="<?= $escape($root) ?>statistics.php"><?= nichan_t('Statistics', $lang) ?></a>
+		<a href="<?= $escape($root . ($en ? 'intrules.php' : 'rules.php')) ?>"><?= nichan_t('About us', $lang) ?></a>
+		<a href="<?= $escape($root) ?>extras.php"><?= nichan_t('Extras', $lang) ?></a>
 	</nav>
 </div></footer>
 	<?php

@@ -136,7 +136,7 @@ function nichan_archive_page($uri, $limit, $after) {
 
 // A notification's text: the subject or the text, plain, up to 200 characters, the spoilers hidden.
 function nichan_notify_preview($uri, $subject, $body_nomarkup) {
-	$hidden = nichan_board_is_english($uri) ? '[spoiler]' : '[спойлер]';
+	$hidden = nichan_t('[spoiler]', nichan_board_language($uri));
 	$body = preg_replace(array('/%%.+?%%/s', '~\[spoiler\].+?\[/spoiler\]~is'), $hidden, (string)$body_nomarkup);
 	$text = nichan_plain_text($body, 200);
 	$subject = nichan_plain_text((string)$subject, 200);
@@ -172,16 +172,16 @@ function nichan_notify_snapshot($uri) {
 	return (int)$query->fetchColumn();
 }
 
-function nichan_notify_board($uri, $cursor, $en) {
+function nichan_notify_board($uri, $cursor, $lang) {
 	$item = array('board' => $uri);
 	if (!nichan_notify_board_ok($uri))
-		return nichan_notify_fail_item($item, 'board_not_found', $en ? 'No such board.' : 'Такої дошки немає.');
+		return nichan_notify_fail_item($item, 'board_not_found', nichan_t('No such board.', $lang));
 	$top = nichan_notify_snapshot($uri);
 	$empty = array('newThreads' => 0, 'firstNewThread' => null, 'lastNewThread' => null, 'preview' => null);
 	if ($cursor === null)
 		return $item + array('cursor' => nichan_notify_cursor($uri, 0, $top)) + $empty;
 	if (($after = nichan_notify_cursor_id($uri, 0, $cursor)) === false)
-		return nichan_notify_fail_item($item, 'cursor_invalid', $en ? 'The cursor is not valid. Start again with "cursor": null.' : 'Недійсний курсор. Почніть заново з "cursor": null.');
+		return nichan_notify_fail_item($item, 'cursor_invalid', nichan_t('The cursor is not valid. Start again with "cursor": null.', $lang));
 	$query = prepare(sprintf('SELECT COUNT(*) AS `n`, MIN(`id`) AS `first`, MAX(`id`) AS `last` FROM ``posts_%s``
 		WHERE `thread` IS NULL AND `id` > :after AND `id` <= :top', $uri));
 	$query->bindValue(':after', $after, PDO::PARAM_INT);
@@ -200,15 +200,15 @@ function nichan_notify_board($uri, $cursor, $en) {
 		'preview' => $first ? nichan_notify_preview($uri, $first['subject'], $first['body_nomarkup']) : null);
 }
 
-function nichan_notify_thread($uri, $thread, $cursor, array $own, $en) {
+function nichan_notify_thread($uri, $thread, $cursor, array $own, $lang) {
 	$item = array('board' => $uri, 'thread' => $thread);
 	if (!nichan_notify_board_ok($uri))
-		return nichan_notify_fail_item($item, 'board_not_found', $en ? 'No such board.' : 'Такої дошки немає.');
+		return nichan_notify_fail_item($item, 'board_not_found', nichan_t('No such board.', $lang));
 	$empty = array('newReplies' => 0, 'firstNewPost' => null, 'lastNewPost' => null, 'repliesToMe' => 0, 'firstReplyToMe' => null,
 		'preview' => null, 'replyToMePreview' => null);
 	$after = null;
 	if ($cursor !== null && ($after = nichan_notify_cursor_id($uri, $thread, $cursor)) === false)
-		return nichan_notify_fail_item($item, 'cursor_invalid', $en ? 'The cursor is not valid. Start again with "cursor": null.' : 'Недійсний курсор. Почніть заново з "cursor": null.');
+		return nichan_notify_fail_item($item, 'cursor_invalid', nichan_t('The cursor is not valid. Start again with "cursor": null.', $lang));
 	$top = nichan_notify_snapshot($uri);
 	$query = prepare(sprintf('SELECT `id`, `locked` FROM ``posts_%s`` WHERE `id` = :id AND `thread` IS NULL', $uri));
 	$query->bindValue(':id', $thread, PDO::PARAM_INT);

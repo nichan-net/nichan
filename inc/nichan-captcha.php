@@ -29,16 +29,22 @@ function nichan_recaptcha_ready() {
 	return (string)nichan_setting('recaptcha_public', '') !== '' && (string)nichan_setting('recaptcha_private', '') !== '';
 }
 
-// Is the board's interface English? (/int/.) Read from its config.php without opening the board.
-function nichan_board_is_english($uri) {
-	static $cache = array();
+// Read a board's language without changing the currently open board.
+function nichan_board_language($uri) {
+	static $overrides = array();
 	global $config;
-	if (!isset($cache[$uri])) {
+	$default = $config['nichan_site_locale'] ?? $config['locale'];
+	if (!is_string($uri) || !preg_match('/^\w+$/D', $uri)) return nichan_language($default);
+	if (!isset($overrides[$uri])) {
 		$file = sprintf($config['board_path'], $uri) . 'config.php';
-		$src = is_file($file) ? (string)@file_get_contents($file) : '';
-		$cache[$uri] = (bool)preg_match('/^\s*\$config\[\'locale\'\]\s*=\s*\'en/m', $src);
+		$src = is_file($file) ? (string)file_get_contents($file) : '';
+		$overrides[$uri] = preg_match('~^\s*\$config\[[\'"]locale[\'"]\]\s*=\s*([\'"])([a-zA-Z0-9_.-]+)\1~m', $src, $m) ? $m[2] : '';
 	}
-	return $cache[$uri];
+	return nichan_language($overrides[$uri] !== '' ? $overrides[$uri] : $default);
+}
+
+function nichan_board_is_english($uri) {
+	return substr(nichan_board_language($uri), 0, 2) === 'en';
 }
 
 // The captcha type the board's visitors actually get ('' = none).

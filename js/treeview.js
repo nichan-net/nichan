@@ -66,7 +66,7 @@ $(function() {
 	}
 
 	var enabled = localStorage.treeview === 'true';
-	var label = window.nichan_lang === 'en' ? 'Tree view' : 'Деревовидний перегляд';
+	var label = window.nichanI18n.labels['Tree view'];
 	var button = $('<a href="#" role="button" id="treeview" class="nichan-tree-toggle"><i class="fa fa-sitemap" aria-hidden="true"></i></a>')
 		.attr({ title: label, 'aria-label': label, 'aria-pressed': String(enabled) });
 	// nichan.js builds the tools row after mute-images.js. Either script can finish first.

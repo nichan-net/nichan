@@ -90,29 +90,29 @@
 
 	{{ config.ad.top }}
 
-	{% set nichan_en = config.locale starts with 'en' %}
 	{% set reply_count = thread.postCount() %}
-	{% set nichan_back = (nichan_en ? 'Back to /' : 'Назад до /') ~ board.uri ~ '/' %}
+	{% set bump_reached = config.reply_limit > 0 and reply_count >= config.reply_limit %}
+	{% set nichan_back = (nichan_t('Back to /')) ~ board.uri ~ '/' %}
 	{% set nichan_arch = nichan_archived(board.uri, thread.id) %}
 	{% set nichan_next = nichan_continuation(board.uri, thread.id) %}
 	{% set nichan_prev = nichan_continuation_of(board.uri, thread.id) %}
 	{% if nichan_prev %}
-		<div class="nichan-thread-note">{{ nichan_en ? 'A continuation of' : 'Продовження нитки' }} <a href="{{ config.root }}{{ board.dir }}{{ config.dir.res }}{{ nichan_prev }}.html">&gt;&gt;&gt;/{{ board.uri }}/{{ nichan_prev }}</a></div>
+		<div class="nichan-thread-note">{{ nichan_t('A continuation of')|e }} <a href="{{ config.root }}{{ board.dir }}{{ config.dir.res }}{{ nichan_prev }}.html">&gt;&gt;&gt;/{{ board.uri }}/{{ nichan_prev }}</a></div>
 	{% endif %}
 	{% if nichan_next %}
-		<div class="nichan-thread-note">{{ nichan_en ? 'This thread continues in' : 'Нитка має продовження:' }} <a href="{{ config.root }}{{ board.dir }}{{ config.dir.res }}{{ nichan_next }}.html">&gt;&gt;&gt;/{{ board.uri }}/{{ nichan_next }}</a></div>
-	{% elseif not nichan_arch and config.reply_limit > 0 and reply_count >= config.reply_limit %}
+		<div class="nichan-thread-note">{{ nichan_t('This thread continues in')|e }} <a href="{{ config.root }}{{ board.dir }}{{ config.dir.res }}{{ nichan_next }}.html">&gt;&gt;&gt;/{{ board.uri }}/{{ nichan_next }}</a></div>
+	{% elseif not nichan_arch and bump_reached %}
 		{# (the reply limit is the bump limit: replies can still be posted, the thread just stops rising) #}
-		<div class="nichan-thread-note">{{ nichan_en ? 'The thread has reached its bump limit: it no longer rises.' : 'Нитка досягла бампліміту: вона більше не піднімається.' }}
-			<a href="{{ config.root }}{{ board.dir }}?continue={{ thread.id }}#top">[{{ nichan_en ? 'Start a continuation' : 'Створити продовження' }}]</a></div>
+		<div class="nichan-thread-note">{{ nichan_t('The thread has reached its bump limit: it no longer rises.')|e }}
+			<a href="{{ config.root }}{{ board.dir }}?continue={{ thread.id }}#top">[{{ nichan_t('Start a continuation')|e }}]</a></div>
 	{% endif %}
 	{% if nichan_arch %}
-		<div class="nichan-thread-note">{{ nichan_en ? 'This thread is in the archive: it is closed for replies.' : 'Нитку перенесено в архів: відповідати в ній не можна.' }}
-			<a href="{% if mod %}?/{{ board.uri }}/archive{% else %}{{ config.root }}{{ board.dir }}archive.html{% endif %}">[{{ nichan_en ? 'Archive' : 'Архів' }}]</a></div>
+		<div class="nichan-thread-note">{{ nichan_t('This thread is in the archive: it is closed for replies.')|e }}
+			<a href="{% if mod %}?/{{ board.uri }}/archive{% else %}{{ config.root }}{{ board.dir }}archive.html{% endif %}">[{{ nichan_t('Archive')|e }}]</a></div>
 		<style>form[name="post"] { display: none; }</style>
 	{% else %}
 	{% include 'posting_closed.html' %}
-	<div id="thread-compose" class="createbutton nichan-replybtn"><center><a href="javascript:void(0)">[{{ nichan_en ? 'Reply' : 'Відповісти' }}]</a></center></div>
+	<div id="thread-compose" class="createbutton nichan-replybtn"><center><a href="javascript:void(0)">[{{ nichan_t('Reply')|e }}]</a></center></div>
 	<div class="nichan-replywrap">{% include 'post_form.html' %}</div>
 	{% endif %}
 
@@ -120,9 +120,9 @@
 	<hr />
 	<div class="threadlinks-noup">
 		<span class="threadlink"><a href="{{ return }}"><span aria-hidden="true">←</span> {{ nichan_back|e }}</a></span>
-		<span class="threadlink"><a class="nichan-gallery-link" href="{{ config.root }}gallery.php?board={{ board.uri|url_encode }}&amp;thread={{ thread.id }}">[{{ nichan_en ? 'Gallery' : 'Галерея' }}]</a></span>
-		{% if config.catalog_link %}<span class="threadlink"><a id="thread-catalog" href="{{ config.root }}{{ board.dir }}{{ config.catalog_link }}">[{{ nichan_en ? 'Catalog' : 'Каталог' }}]</a></span>{% endif %}
-		<span class="threadlink"><a href="#page-bottom">[{% trans %}Вниз сторінки{% endtrans %}]</a></span>
+		<span class="threadlink"><a class="nichan-gallery-link" href="{{ config.root }}gallery.php?board={{ board.uri|url_encode }}&amp;thread={{ thread.id }}">[{{ nichan_t('Gallery')|e }}]</a></span>
+		{% if config.catalog_link %}<span class="threadlink"><a id="thread-catalog" href="{{ config.root }}{{ board.dir }}{{ config.catalog_link }}">[{{ nichan_t('Catalog')|e }}]</a></span>{% endif %}
+		<span class="threadlink"><a href="#page-bottom">[{{ nichan_t('Page bottom')|e }}]</a></span>
 	</div>
 	<hr />
 	<form name="postcontrols" action="{{ config.post_url }}" method="post">
@@ -132,7 +132,7 @@
 		{{ body }}
 		{# (also at the end: those reading the last posts see where the talk went on) #}
 		{% if nichan_next %}
-		<div class="nichan-thread-note">{{ nichan_en ? 'This thread continues in' : 'Нитка має продовження:' }} <a href="{{ config.root }}{{ board.dir }}{{ config.dir.res }}{{ nichan_next }}.html">&gt;&gt;&gt;/{{ board.uri }}/{{ nichan_next }}</a></div>
+		<div class="nichan-thread-note">{{ nichan_t('This thread continues in')|e }} <a href="{{ config.root }}{{ board.dir }}{{ config.dir.res }}{{ nichan_next }}.html">&gt;&gt;&gt;/{{ board.uri }}/{{ nichan_next }}</a></div>
 		{% endif %}
         <div id="thread-interactions" class="nichan-thread-end">
             <div>
@@ -141,11 +141,11 @@
                     <span class="nichan-update-slot"></span>
                 </div>
                 <div class="nichan-online nichan-visit-stats" style="display:none">
-                    <div>{{ nichan_en ? 'In this thread now' : 'Зараз у цій нитці' }}: <strong data-online="thread"></strong></div>
-                    <div>{{ nichan_en ? 'Visitors of the thread in the last 24 hours' : 'За останні 24 години нитку відвідали' }}: <strong data-online="thread24"></strong></div>
+                    <div>{{ nichan_t('In this thread now')|e }}: <strong data-online="thread"></strong></div>
+                    <div>{{ nichan_t('Visitors of the thread in the last 24 hours')|e }}: <strong data-online="thread24"></strong></div>
                 </div>
             </div>
-            <div id="thread_stats"><div class="nichan-bump-remaining" data-replies="{{ reply_count }}">{{ nichan_bump_remaining(config.reply_limit, reply_count, nichan_en) }}</div></div>
+            <div id="thread_stats"><div class="nichan-bump-remaining" data-replies="{{ reply_count }}">{% if bump_reached %}<strong class="nichan-bump-alert">{{ nichan_t('BUMP LIMIT REACHED!')|e }}</strong> {{ nichan_t('New replies do not bump this thread.')|e }}{% else %}{{ nichan_bump_remaining(config.reply_limit, reply_count, config.locale) }}{% endif %}</div></div>
         </div>
         {% include 'report_delete.html' %}
 		<div class="clearfix"></div>

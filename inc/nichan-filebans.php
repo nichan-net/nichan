@@ -86,7 +86,7 @@ function nichan_check_banned_upload(array $post) {
 		$query->bindValue(':t', time(), PDO::PARAM_INT);
 		$query->bindValue(':id', $ban['id'], PDO::PARAM_INT);
 		$query->execute();
-		error(strpos($config['locale'], 'en') === 0 ? 'This file is banned on this site.' : 'Цей файл заборонено на сайті.');
+		error(nichan_t('This file is banned on this site.'));
 	}
 }
 

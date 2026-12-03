@@ -4,8 +4,8 @@
 	{% set subject = thread ? item.subject : item.thread_subject %}
 	<li>
 		<a class="portal-feed-row" href="{{ item.link|e }}">
-			<span><small>/{{ item.board|e }}/ · {% if thread %}Бамп {% endif %}<time datetime="{{ timestamp|ldate('c') }}">{{ timestamp|ldate('d.m H:i') }}</time> · №{{ item.id }}{% if subject|length %} · {{ subject|e }}{% endif %}</small>
-				{% if item.snippet_html|length %}<span class="portal-excerpt">{{ item.snippet_html|raw }}</span>{% elseif not thread %}<span class="portal-excerpt"><em>{{ item.snippet|e }}</em></span>{% elseif not subject|length %}<span class="portal-excerpt"><em>Нитка №{{ item.id }}</em></span>{% endif %}
+			<span><small>/{{ item.board|e }}/ · {% if thread %}{{ nichan_t('Bump')|e }} {% endif %}<time datetime="{{ timestamp|ldate('c') }}">{{ timestamp|ldate('d.m H:i') }}</time> · №{{ item.id }}{% if subject|length %} · {{ subject|e }}{% endif %}</small>
+				{% if item.snippet_html|length %}<span class="portal-excerpt">{{ item.snippet_html|raw }}</span>{% elseif not thread %}<span class="portal-excerpt"><em>{{ item.snippet|e }}</em></span>{% elseif not subject|length %}<span class="portal-excerpt"><em>{{ nichan_t('Thread No.')|e }}{{ item.id }}</em></span>{% endif %}
 			</span>
 			{% if item.thumbs %}<span class="portal-thumbs">{% for thumb in item.thumbs %}<img src="{{ thumb.url|e }}"{% if thumb.file_icon %} class="file-icon"{% endif %} loading="lazy" decoding="async" alt="">{% endfor %}</span>{% endif %}
 		</a>
@@ -29,14 +29,14 @@
 <div class="portal-home">
 	<aside class="portal-side">
 		<section class="portal-directory">
-			<h2>Дошки</h2>
+			<h2>{{ nichan_t('Boards')|e }}</h2>
 			<ul>{% for b in boards %}<li><a href="{{ config.root }}{{ b.uri|e }}/"><b>/{{ b.uri|e }}/</b> {{ b.title|e }}</a><span class="nichan-board-online unimportant" data-board="{{ b.uri|e }}"></span></li>{% endfor %}
-				<li><a href="{{ config.root }}all/"><b>/all/</b> Усі дошки</a></li>
+				<li><a href="{{ config.root }}all/"><b>/all/</b> {{ nichan_t('All boards')|e }}</a></li>
 			</ul>
-			<small class="nichan-online" style="display:none">Зараз на сайті: <strong data-online="site"></strong></small>
+			<small class="nichan-online" style="display:none">{{ nichan_t('Online now:')|e }} <strong data-online="site"></strong></small>
 		</section>
 		<div id="front-news">{% if news %}
-			<section class="nichan-front-news" aria-label="Новини">
+			<section class="nichan-front-news" aria-label="{{ nichan_t('News')|e }}">
 				<ul class="nichan-news-list">{% for n in news %}
 					<li data-until="{{ n.until }}"><time datetime="{{ n.time|ldate('c') }}">{{ n.time|ldate('d.m.Y') }}</time>
 						<a href="{{ config.root }}news.php?id={{ n.id }}">{{ n.subject|e }}</a>
@@ -50,27 +50,27 @@
 		<section class="nichan-since" id="since" aria-labelledby="since-title" hidden></section>
 		<div id="front-popular">{% if popular.threads %}
 			<section class="portal-popular" data-expires="{{ popular.expires }}" aria-labelledby="front-popular-title">
-				<h2 id="front-popular-title">Популярні нитки</h2>
+				<h2 id="front-popular-title">{{ nichan_t('Popular threads')|e }}</h2>
 				<ul>{% for t in popular.threads %}
 					<li><a class="portal-popular-row" href="{{ t.link|e }}">
 						<span class="portal-popular-board" title="{{ t.board_title|e }}">/{{ t.board|e }}/</span>
-						<span>{{ (t.subject ?: t.snippet ?: 'Нитка №' ~ t.id)|e }}{% if t.bumplimit %} <small>(бампліміт)</small>{% endif %}</span>
+						<span>{{ (t.subject ?: t.snippet ?: nichan_t('Thread No.') ~ t.id)|e }}{% if t.bumplimit %} <small>({{ nichan_t('bump limit')|e }})</small>{% endif %}</span>
 						<span class="portal-popular-count">+{{ t.recent }}</span>
 					</a></li>
 				{% endfor %}</ul>
 			</section>
 		{% endif %}</div>
 		<fieldset class="portal-feed">
-			<legend class="portal-visually-hidden">Стрічка</legend>
-			<input type="radio" name="feed" id="feed-posts" checked aria-controls="front-posts"><label for="feed-posts">Дописи</label>
-			<input type="radio" name="feed" id="feed-threads" aria-controls="front-threads"><label for="feed-threads">Нитки</label>
-			<section class="portal-list" aria-label="Дописи" id="front-posts">
+			<legend class="portal-visually-hidden">{{ nichan_t('Feed')|e }}</legend>
+			<input type="radio" name="feed" id="feed-posts" checked aria-controls="front-posts"><label for="feed-posts">{{ nichan_t('Posts')|e }}</label>
+			<input type="radio" name="feed" id="feed-threads" aria-controls="front-threads"><label for="feed-threads">{{ nichan_t('Threads')|e }}</label>
+			<section class="portal-list" aria-label="{{ nichan_t('Posts')|e }}" id="front-posts">
 				<ul>{% for post in recent_posts %}{{ feed.feed_row(post, false) }}
-			{% else %}<li>Дописи ще не з’явилися.</li>{% endfor %}</ul>
+			{% else %}<li>{{ nichan_t('No posts yet.')|e }}</li>{% endfor %}</ul>
 			</section>
-			<section class="portal-list" aria-label="Нитки" id="front-threads">
+			<section class="portal-list" aria-label="{{ nichan_t('Threads')|e }}" id="front-threads">
 				<ul>{% for t in threads %}{{ feed.feed_row(t, true) }}
-			{% else %}<li>Ниток поки немає.</li>{% endfor %}</ul>
+			{% else %}<li>{{ nichan_t('No threads yet.')|e }}</li>{% endfor %}</ul>
 			</section>
 		</fieldset>
 	</div>

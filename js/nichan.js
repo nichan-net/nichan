@@ -32,66 +32,10 @@
 	});
 	// already opened as the installed app: no install link
 	var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
-	var EN = window.nichan_lang === 'en';
+	var pluralRules = new Intl.PluralRules(window.nichan_lang.replace('_', '-'));
 	// the site's name (mod.php?/nichan-site), set in the page by templates/header.html
-	var SITE = window.nichan_site_name || (EN ? 'Nichan' : 'Нічан');
-	var T = EN ? {
-		visual: 'Visual', text: 'Text', bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough',
-		spoiler: 'Spoiler', code: 'Code', heading: 'Heading', quote: 'Quote', modeTitle: 'Editor mode',
-		filter: 'Word filter', filterTitle: 'Hide posts containing these words', add: 'Add', regex: 'regular expression',
-		none: 'No words yet.', badRegex: 'Invalid regular expression: ', hidden: 'Post hidden by your word filter', show: 'show',
-		filterPh: 'word or /regex/', remove: 'remove', translate: 'translate', original: 'original', translating: 'translating…',
-		translateFail: 'Translation failed. Open it in Google Translate?', loading: 'Loading…', notFound: 'Post not found (deleted?)',
-		threadHidden: 'Thread hidden by your word filter', hiddenManual: 'Post hidden by you', hidePost: 'Hide this post', close: 'Close',
-		hideThread: 'hide thread', hideThreadHint: 'Also hide whole threads whose first post contains it', replies: 'Replies:',
-		detach: 'detach', attach: 'attach', autoUpdate: 'automatically', notify: 'notify about new replies', newPosts: 'new posts',
-		showVideo: 'Show', videoFrom: 'Video',
-		captcha: 'Captcha', captchaPh: 'the two words from the picture', captchaNew: 'Click for another picture', captchaGet: 'click to show the picture',
-		menu: 'Actions', fileHide: 'Hide this picture', fileShow: 'Show this picture', hide: 'Hide', reply: 'Reply', save: 'Save thread', unsave: 'Remove from saved', report: 'Report', del: 'Delete',
-		cancel: 'Cancel', sending: 'Sending…', failed: 'Something went wrong, try again.', reportTitle: 'Report post No.%s',
-		reasonPh: 'Reason of the report', reasonMore: 'Details (not required)', reasonPick: 'Choose a reason.',
-		reasons: ['Spam / advertising', 'Illegal content', 'Wrong board', 'Insults / harassment', 'Other'], reportBtn: 'Report', reported: 'Report sent. Thank you!', deleteTitle: 'Delete post No.%s',
-		password: 'Password', fileOnly: 'file only', delBtn: 'Delete', saved: 'Saved threads', savedNone: 'No saved threads yet.',
-		updateNow: 'update', noNew: 'no new posts', toYou: 'Replies to you', toYouShort: 'to you', replyForm: 'Reply', hideReply: 'Hide the reply form', newThread: 'Create thread', hideNew: 'Hide the new thread form',
-		quote: 'Quote', myPosts: 'My posts', myNone: 'No posts of yours yet (they are remembered in this browser).', repliesN: 'replies', allSettings: 'All settings', pendWait: 'under review', pendOk: 'approved', pendNo: 'rejected', pendOpen: 'open the thread',
-		pendNote: 'Only you see this thread until a moderator approves it.', pendMine: 'Your thread', fText: 'text', fName: 'name', fTrip: 'tripcode', fImg: 'pictures only',
-		fImgHint: 'Hide only the pictures of such posts', imgHidden: 'pictures hidden by your filter', opOnly: 'OP posts only', allPosts: 'all posts',
-		continues: 'A continuation of thread No.%s', push: 'notify about replies to you, even when the site is closed',
-		pushDenied: 'Notifications are blocked for this site in the browser settings.', pushFail: 'Could not turn on notifications.',
-		pushIos: 'On iPhone notifications work in the installed app (Share → Add to Home Screen).', newShort: 'new', gone: 'deleted', replyBtn: 'Reply', install: 'Install the app',
-		installTitle: 'Install ' + SITE + ' as an app', ok: 'OK',
-		installAndroid: 'In Chrome press the three-dot menu (top right) → <b>Add to Home screen</b> (or <b>Install app</b>) → <b>Install</b>. ' + SITE + ' gets its own icon and opens full screen.',
-		installIos: 'In Safari press <b>Share</b> (the square with an arrow) → <b>Add to Home Screen</b> → <b>Add</b>.',
-		installOther: 'Open the browser menu and choose <b>Install app</b> (Chrome and Edge also show an install icon in the address bar). Browsers without such an item cannot install sites.'
-	} : {
-		visual: 'Візуально', text: 'Текст', bold: 'Жирний', italic: 'Курсив', underline: 'Підкреслений', strike: 'Перекреслений',
-		spoiler: 'Спойлер', code: 'Код', heading: 'Заголовок', quote: 'Цитата', modeTitle: 'Режим редактора',
-		filter: 'Фільтрувати слова', filterTitle: 'Ховати повідомлення з цими словами', add: 'Додати', regex: 'регулярний вираз',
-		none: 'Слів ще немає.', badRegex: 'Неправильний регулярний вираз: ', hidden: 'Повідомлення приховано фільтром слів', show: 'показати',
-		filterPh: 'слово або /регексп/', remove: 'видалити', translate: 'перекласти', original: 'оригінал', translating: 'перекладаю…',
-		translateFail: 'Не вдалося перекласти. Відкрити в Google Перекладачі?', loading: 'Завантаження…', notFound: 'Пост не знайдено (видалено?)',
-		threadHidden: 'Нитку приховано фільтром', hiddenManual: 'Повідомлення приховане вручну', hidePost: 'Сховати це повідомлення', close: 'Закрити',
-		hideThread: 'ховати нитку', hideThreadHint: 'Ховати й цілі нитки, де це є в першому повідомленні', replies: 'Відповіді:',
-		detach: 'відкріпити', attach: 'прикріпити', autoUpdate: 'автоматично', notify: 'сповістити про нові відповіді', newPosts: 'нові повідомлення',
-		showVideo: 'Показати', videoFrom: 'Відео',
-		captcha: 'Капча', captchaPh: 'два слова з картинки', captchaNew: 'Натисніть, щоб отримати іншу картинку', captchaGet: 'натисніть, щоб показати картинку',
-		menu: 'Дії', fileHide: 'Сховати цю картинку', fileShow: 'Показати цю картинку', hide: 'Приховати', reply: 'Відповісти', save: 'Зберегти нитку', unsave: 'Видалити зі збереженого', report: 'Поскаржитися', del: 'Видалити',
-		cancel: 'Скасувати', sending: 'Надсилаю…', failed: 'Щось пішло не так, спробуйте ще раз.', reportTitle: 'Скарга на повідомлення №%s',
-		reasonPh: 'Причина скарги', reasonMore: 'Подробиці (не обов\'язково)', reasonPick: 'Виберіть причину.',
-		reasons: ['Спам / реклама', 'Незаконний контент', 'Не та дошка', 'Образи / цькування', 'Інше'], reportBtn: 'Поскаржитися', reported: 'Скаргу надіслано. Дякуємо!', deleteTitle: 'Видалити повідомлення №%s',
-		password: 'Пароль', fileOnly: 'лише файл', delBtn: 'Видалити', saved: 'Збережені нитки', savedNone: 'Збережених ниток ще немає.',
-		updateNow: 'оновити', noNew: 'нових повідомлень немає', toYou: 'Відповідей вам', toYouShort: 'вам', replyForm: 'Відповісти', hideReply: 'Сховати форму відповіді', newThread: 'Створити нитку', hideNew: 'Сховати форму створення нової нитки',
-		quote: 'Цитувати', myPosts: 'Мої дописи', myNone: 'Ваших дописів поки немає (вони запам\'ятовуються в цьому браузері).', repliesN: 'відп.', allSettings: 'Усі налаштування', pendWait: 'на розгляді', pendOk: 'схвалено', pendNo: 'відхилено', pendOpen: 'відкрити нитку',
-		pendNote: 'Цю нитку бачите лише ви, поки модератор її не схвалить.', pendMine: 'Ваша нитка', fText: 'текст', fName: 'ім\'я', fTrip: 'тріпкод', fImg: 'лише картинки',
-		fImgHint: 'Ховати лише картинки таких дописів', imgHidden: 'картинки приховано фільтром', opOnly: 'лише дописи ОП', allPosts: 'усі дописи',
-		continues: 'Продовження нитки №%s', push: 'сповіщати про відповіді вам, навіть коли сайт закрито',
-		pushDenied: 'Сповіщення для цього сайту заблоковані в налаштуваннях браузера.', pushFail: 'Не вдалося увімкнути сповіщення.',
-		pushIos: 'На iPhone сповіщення працюють у встановленому застосунку (Поділитися → На початковий екран).', newShort: 'нових', gone: 'видалена', replyBtn: 'Нова відповідь', install: 'Встановити застосунок',
-		installTitle: 'Встановити ' + SITE + ' як застосунок', ok: 'Зрозуміло',
-		installAndroid: 'У Chrome натисніть меню з трьома крапками (угорі праворуч) → <b>Додати на головний екран</b> (або <b>Установити додаток</b>) → <b>Установити</b>. ' + SITE + ' отримає власну іконку й відкриватиметься на весь екран.',
-		installIos: 'У Safari натисніть <b>Поділитися</b> (квадрат зі стрілкою) → <b>На початковий екран</b> → <b>Додати</b>.',
-		installOther: 'Відкрийте меню браузера й виберіть <b>Установити додаток</b> (Chrome та Edge показують ще й значок встановлення в адресному рядку). Якщо такого пункту немає, цей браузер не вміє встановлювати сайти.'
-	};
+	var SITE = window.nichan_site_name || window.nichanI18n.labels['Nichan'];
+	var T = window.nichanI18n.post;
 
 	function ready(fn) {
 		if (document.readyState !== 'loading') fn();
@@ -114,13 +58,13 @@
 	/* ================================================================ editor */
 
 	var BUTTONS = [
-		{ id: 'bold', label: EN ? 'B' : 'Ж', style: 'font-weight:bold', md: ['**', '**'], cmd: 'bold' },
-		{ id: 'italic', label: EN ? 'I' : 'К', style: 'font-style:italic', md: ['*', '*'], cmd: 'italic' },
-		{ id: 'underline', label: EN ? 'U' : 'П', style: 'text-decoration:underline', md: ['__', '__'], cmd: 'underline' },
-		{ id: 'strike', label: EN ? 'S' : 'З', style: 'text-decoration:line-through', md: ['~~', '~~'], cmd: 'strikeThrough' },
+		{ id: 'bold', label: window.nichanI18n.labels['B'], style: 'font-weight:bold', md: ['**', '**'], cmd: 'bold' },
+		{ id: 'italic', label: window.nichanI18n.labels['I'], style: 'font-style:italic', md: ['*', '*'], cmd: 'italic' },
+		{ id: 'underline', label: window.nichanI18n.labels['U'], style: 'text-decoration:underline', md: ['__', '__'], cmd: 'underline' },
+		{ id: 'strike', label: window.nichanI18n.labels['S'], style: 'text-decoration:line-through', md: ['~~', '~~'], cmd: 'strikeThrough' },
 		{ id: 'spoiler', label: T.spoiler, md: ['%%', '%%'], wrap: 'spoiler' },
 		{ id: 'code', label: T.code, md: ['[code]', '[/code]'], wrap: 'code' },
-		{ id: 'math', label: '∑', title: EN ? 'LaTeX formula' : 'Формула LaTeX', md: ['[math]', '[/math]'], wrap: 'nichan-ed-math' },
+		{ id: 'math', label: '∑', title: window.nichanI18n.labels['LaTeX formula'], md: ['[math]', '[/math]'], wrap: 'nichan-ed-math' },
 		{ id: 'heading', label: T.heading, md: ['==', '=='], wrap: 'heading', line: true },
 		{ id: 'quote', label: T.quote, quote: true }
 	];
@@ -744,7 +688,7 @@
 			'<a class="nichan-filter-toggle" href="javascript:void(0)" title="' + T.filter + '"><i class="fa fa-filter"></i></a>' +
 			'<a class="nichan-saved-toggle" href="javascript:void(0)" title="' + T.saved + '"><i class="fa fa-bookmark"></i><span class="nichan-saved-count"></span></a>' +
 			'<a class="nichan-myposts-toggle" href="javascript:void(0)" title="' + T.myPosts + '"><i class="fa fa-user"></i></a>' +
-			'<a href="/settings.php' + (EN ? '?lang=en' : '') + '" title="' + T.allSettings + '"><i class="fa fa-cog"></i></a></div>' +
+			'<a href="/settings.php?lang=' + encodeURIComponent(window.nichan_lang) + '" title="' + T.allSettings + '"><i class="fa fa-cog"></i></a></div>' +
 			'<div class="nichan-filter-panel nichan-myposts-panel" style="display:none"><button type="button" class="nichan-filter-close" title="' + T.close + '">×</button>' +
 			'<div class="nichan-filter-title">' + T.myPosts + '</div><ul class="nichan-filter-list nichan-myposts"></ul></div>' +
 			'<div class="nichan-filter-panel nichan-saved-panel" style="display:none">' +
@@ -1266,7 +1210,7 @@
 				return old || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
 			});
 		}).then(function (sub) {
-			return pushPost({ action: 'subscribe', sub: JSON.stringify(sub), posts: JSON.stringify(ownPostList()), lang: EN ? 'en' : 'uk' });
+			return pushPost({ action: 'subscribe', sub: JSON.stringify(sub), posts: JSON.stringify(ownPostList()), lang: window.nichan_lang });
 		}).then(function (ok) {
 			if (!ok) throw new Error('server');
 			store('nichan_push', '1');
@@ -1360,12 +1304,47 @@
 		});
 	}
 
+	function setupSnow(menu) {
+		if (!menu || !window.nichanStatus || window.nichanStatus.snow === false) return;
+		var button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'nichan-snow-toggle';
+		button.textContent = '[\u00a0❄\u00a0]';
+		button.title = window.nichanI18n.labels['Snow'];
+		button.setAttribute('aria-label', button.title);
+		menu.prepend(button, ' ');
+
+		var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+		var preference = store('nichan_snow');
+		var layer = document.createElement('div');
+		layer.className = 'nichan-snow-layer';
+		layer.setAttribute('aria-hidden', 'true');
+		function display() {
+			var on = preference === '1' || (preference !== '0' && !motion.matches);
+			button.setAttribute('aria-pressed', String(on));
+			document.body.classList.toggle('nichan-snow-on', on);
+			if (on && !layer.parentNode) document.body.prepend(layer);
+			else if (!on) layer.remove();
+		}
+		button.addEventListener('click', function () {
+			preference = button.getAttribute('aria-pressed') === 'true' ? '0' : '1';
+			store('nichan_snow', preference);
+			display();
+		});
+		window.addEventListener('storage', function (event) {
+			if (event.key === 'nichan_snow' || event.key === null) { preference = store('nichan_snow'); display(); }
+		});
+		if (motion.addEventListener) motion.addEventListener('change', display);
+		display();
+	}
+
 	function setupHeader() {
 		var menus = document.querySelectorAll('.pages.topleft, .pages.topright');
 		if (!menus.length) return;
 		// phones: the right part of the menu ([ Telegram / ФМ / settings ] and the pin) goes into the left
 		// part's line, which wraps when it has to, instead of lying over it
 		var left = document.querySelector('.pages.topleft'), right = document.querySelector('.pages.topright');
+		setupSnow(right);
 		var rightHome = right && document.createComment('top menu, right part');
 		if (right) right.parentNode.insertBefore(rightHome, right);
 		function placeRight() {
@@ -1673,37 +1652,7 @@
 	}
 	function openSettings(tab) {
 		closeSettings();
-		var L = EN ? {
-			title: 'Settings', threads: 'Threads', notifyOpen: 'Desktop notifications about new replies in open threads', pushClosed: 'Notify about replies to you, even when the site is closed', pushNo: '(this browser cannot do it)', buttons: 'Buttons', btnLk: 'Latin-to-Cyrillic converter [l>k]', btnTr: 'Translator from any language [translate] (on the boards chosen by the admins)', tMain: 'Main', tBoards: 'Boards', tCode: 'Own code', tFilters: 'Filters', tData: 'My data', close: 'Close',
-			files: 'Open files', inPost: 'in the post', inTab: 'in a new window', inFull: 'in a window over the page', mute: 'Hide pictures (show them with a click)',
-			style: 'Style', view: 'Board view', viewStd: 'standard', viewCompact: 'compact', font: 'Text size', menu: 'Top menu', unpinned: 'follows the page', pinned: 'pinned',
-			homeLayout: 'Home', homeModern: 'New', homeClassic: 'Old',
-			editor: 'Post editor', visual: 'visual', text: 'text', auto: 'Update threads automatically', embeds: 'Show players for video links',
-			boardsHint: 'Unticked boards disappear from the top menu or from /all/ (only in this browser).', board: 'Board', inMenu: 'in the menu', inAll: 'on /all/',
-			css: 'My CSS', cssHint: 'Your own styles for every page of the site (only in this browser).',
-			js: 'My JavaScript', jsHint: 'Runs on every page of the site, only in this browser.',
-			jsWarn: 'Never paste code somebody sent you: this is how sessions and passwords are stolen.',
-			save: 'Save', saved: 'Saved.', savedReload: 'Saved. It runs from the next page on.',
-			filtersHint: 'Posts with these words are hidden. The same list as «Word filter» on the boards.',
-			data: 'Kept in this browser', savedThreads: 'saved threads', myPosts: 'my posts', hidden: 'hidden posts', drafts: 'drafts', clear: 'clear', sure: 'Clear it?',
-			exp: 'Export and import', expHint: 'Moves your saved threads, my posts, filters and settings to another browser or phone: copy the code there and press «Import».',
-			doExp: 'Export', doFile: 'Save as a file', doImp: 'Import', impSure: 'Replace the settings of this browser with the imported ones?', impBad: 'This is not a Nichan settings code.', impOk: 'Imported. The page will reload.'
-		} : {
-			title: 'Налаштування', threads: 'Нитки', notifyOpen: 'Сповіщати про нові відповіді у відкритих нитках на робочому столі', pushClosed: 'Сповіщати про відповіді вам, навіть коли сайт закрито', pushNo: '(цей браузер цього не вміє)', buttons: 'Кнопки', btnLk: 'Перекладач з латинкойобської [l>k]', btnTr: 'Перекладач з усіх мов [translate] (на дошках, визначених адмінами)', tMain: 'Основні', tBoards: 'Видимість дошок', tCode: 'Власний код', tFilters: 'Фільтри', tData: 'Мої дані', close: 'Закрити',
-			files: 'Відкривати файли', inPost: 'у дописі', inTab: 'у новому вікні', inFull: 'у спливаючому вікні', mute: 'Ховати картинки (показ — кліком)',
-			style: 'Стиль', view: 'Вигляд дошок', viewStd: 'стандартний', viewCompact: 'стиснутий', font: 'Розмір тексту', menu: 'Верхнє меню', unpinned: 'рухається зі сторінкою', pinned: 'закріплене',
-			homeLayout: 'Головна', homeModern: 'Нова', homeClassic: 'Стара',
-			editor: 'Редактор допису', visual: 'візуальний', text: 'текст', auto: 'Оновлювати нитки автоматично', embeds: 'Показувати плеєр для посилань на відео',
-			boardsHint: 'Дошки без галочки зникають з верхнього меню або з /all/ (лише в цьому браузері).', board: 'Дошка', inMenu: 'у меню', inAll: 'на /all/',
-			css: 'Мій CSS', cssHint: 'Власні стилі для всіх сторінок сайту (лише в цьому браузері).',
-			js: 'Мій JavaScript', jsHint: 'Виконується на всіх сторінках сайту, лише в цьому браузері.',
-			jsWarn: 'Не вставляйте код, який вам хтось надіслав: так крадуть сесії й паролі.',
-			save: 'Зберегти', saved: 'Збережено.', savedReload: 'Збережено. Спрацює з наступної сторінки.',
-			filtersHint: 'Дописи з цими словами приховуються. Це той самий список, що й «Фільтрувати слова» на дошках.',
-			data: 'Збережено в цьому браузері', savedThreads: 'збережених ниток', myPosts: 'моїх дописів', hidden: 'прихованих дописів', drafts: 'чернеток', clear: 'очистити', sure: 'Очистити?',
-			exp: 'Експорт і імпорт', expHint: 'Переносить збережені нитки, мої дописи, фільтри й налаштування в інший браузер чи на телефон: скопіюйте код туди й натисніть «Імпортувати».',
-			doExp: 'Експортувати', doFile: 'Зберегти файлом', doImp: 'Імпортувати', impSure: 'Замінити налаштування цього браузера імпортованими?', impBad: 'Це не код налаштувань цього сайту.', impOk: 'Імпортовано. Сторінка перезавантажиться.'
-		};
+		var L = window.nichanI18n.settings;
 		function opt(value, current, label) { return '<option value="' + value + '"' + (value === current ? ' selected' : '') + '>' + esc(label) + '</option>'; }
 		function box(key, on, label) { return '<label class="ns-row"><input type="checkbox" data-key="' + key + '"' + (on ? ' checked' : '') + '> ' + esc(label) + '</label>'; }
 		// a switch between two words: off = the left one, on = the right one
@@ -1986,7 +1935,7 @@
 	function setupSettingsPage() {
 		var root = document.getElementById('nichan-settings');
 		if (!root) return;
-		root.innerHTML = '<p style="text-align:center"><button type="button" class="nichan-settings-open-btn">' + (EN ? 'Open the settings' : 'Відкрити налаштування') + '</button></p>';
+		root.innerHTML = '<p style="text-align:center"><button type="button" class="nichan-settings-open-btn">' + window.nichanI18n.labels['Open the settings'] + '</button></p>';
 		root.querySelector('button').addEventListener('click', function () { openSettings(); });
 		openSettings();
 	}
@@ -2000,7 +1949,7 @@
 		if (!window.styles || document.body.classList.contains('nichan-portal') || document.querySelector('.nichan-style-switch')) return;
 		var box = document.createElement('div');
 		box.className = 'nichan-style-switch';
-		box.innerHTML = '<label>' + (EN ? 'Style' : 'Стиль') + ': <select></select></label>';
+		box.innerHTML = '<label>' + window.nichanI18n.labels['Style'] + ': <select></select></label>';
 		var sel = box.querySelector('select');
 		Object.keys(window.styles).forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
 		sel.addEventListener('change', function () { if (typeof window.changeStyle === 'function') window.changeStyle(sel.value); syncStyleSwitch(); });
@@ -2180,7 +2129,7 @@
 		// the front page's list of boards gets "(N онлайн)"; a board page, «Хто тут?» when someone else is on it
 		var boardSpans = document.querySelectorAll('.nichan-board-online[data-board]');
 		var who = document.querySelector('.nichan-whohere'), whoList = document.querySelector('.nichan-whohere-list');
-		var W = EN ? { online: 'online', you: '(including you)', pages: 'Not in a thread' } : { online: 'онлайн', you: '(з тобою)', pages: 'Не в нитці' };
+		var W = window.nichanI18n.presence;
 		var last = 0;
 		function ping(force) {
 			if (document.hidden || (!force && Date.now() - last < 30000)) return;
@@ -2241,25 +2190,9 @@
 	// A pause of over 30 minutes starts a new visit, whose "since" is the end of the previous one; since.php
 	// tells what was posted after it. The front page shows it, the home icon in the menu gets the count.
 	// Nothing new: nothing is shown.
-	var S = EN ? {
-		title: 'While you were away', intro: 'Since your last visit %s ago, %p.',
-		limited: 'Your last visit was %s ago. In the last %w, %p.',
-		posts: ['new post appeared', 'new posts appeared', 'new posts appeared'],
-		newThreads: 'New threads:', replies: ['reply', 'replies', 'replies'], untitled: 'Thread No.',
-		min: ['minute', 'minutes', 'minutes'], hour: ['hour', 'hours', 'hours'], day: ['day', 'days', 'days'],
-		badge: 'New since your last visit', close: 'Close: all of it counts as seen'
-	} : {
-		title: 'Поки тебе не було', intro: 'Після твого останнього візиту %s тому, %p.',
-		limited: 'Твій останній візит був %s тому. За останні %w %p.',
-		posts: ['новий допис', 'нові дописи', 'нових дописів'],
-		newThreads: 'Нові нитки:', replies: ['відповідь', 'відповіді', 'відповідей'], untitled: 'Нитка №',
-		min: ['хвилину', 'хвилини', 'хвилин'], hour: ['годину', 'години', 'годин'], day: ['день', 'дні', 'днів'],
-		badge: 'Нове з вашого минулого візиту', close: 'Закрити: усе це вважається переглянутим'
-	};
+	var S = window.nichanI18n.since;
 	function plural(n, forms) {
-		if (EN) return n === 1 ? forms[0] : forms[1];
-		var d = n % 10, h = n % 100;
-		return forms[d === 1 && h !== 11 ? 0 : d >= 2 && d <= 4 && (h < 10 || h >= 20) ? 1 : 2];
+		return forms[pluralRules.select(n)] || forms.other;
 	}
 	function countText(n, forms) { return n + ' ' + plural(n, forms); }
 	function agoText(seconds) {
@@ -2321,8 +2254,7 @@
 			if (!front) return;
 			if (!posts) { front.hidden = true; return; }
 			var now = Date.now() / 1000;
-			var activity = countText(posts, S.posts);
-			if (!EN) activity = plural(posts, ["з'явився", "з'явилося", "з'явилося"]) + ' ' + activity;
+			var activity = plural(posts, S.posts).replace('%n', posts);
 			var intro = (res.since > since ? S.limited : S.intro)
 				.replace('%s', agoText(now - since)).replace('%w', agoText(now - res.since)).replace('%p', activity);
 			var updated = [], created = [];
@@ -2641,11 +2573,11 @@
 			b.className = 'nichan-post-tool';
 			if (tr) {
 				b.textContent = '[' + T.translate + ']';
-				b.title = EN ? 'Translate into your browser language' : 'Перекласти мовою браузера';
+				b.title = window.nichanI18n.labels['Translate into your browser language'];
 				b.addEventListener('click', function () { translateClick(post, b); });
 			} else {
 				b.textContent = '[l>k]';
-				b.title = 'Перебуквнути латинку в кирилицю';
+				b.title = window.nichanI18n.labels['Convert Latin text to Cyrillic'];
 				b.addEventListener('click', function () { latynkaClick(post, b); });
 			}
 			intro.appendChild(document.createTextNode(' '));
@@ -2683,6 +2615,8 @@
 			if (submit) { submit.setAttribute('data-nichan-orig', submit.value); submit.value = T.replyBtn; }
 		}
 		input.value = thread.id.replace(/^thread_/, '');
+		var warning = form.querySelector('.nichan-bump-warning');
+		if (warning) warning.hidden = !thread.hasAttribute('data-bump-reached');
 		applyFormOptions(form); // (a reply now: Sage as last used in that thread, no OP mark)
 		var op = thread.querySelector('div.post.op a.post_no');
 		swapAntibot(form, input.value, op ? op.getAttribute('href').replace(/#.*$/, '') : '/' + (thread.getAttribute('data-board') || board) + '/res/' + input.value + '.html');
@@ -2708,6 +2642,8 @@
 			if (antibot !== mine || !html) return;
 			var tf = new DOMParser().parseFromString(html, 'text/html').querySelector('form[name="post"]');
 			if (!tf) return;
+			var warning = form.querySelector('.nichan-bump-warning'), fetchedWarning = tf.querySelector('.nichan-bump-warning');
+			if (warning && fetchedWarning) warning.hidden = fetchedWarning.hidden;
 			antibotFields(form).forEach(function (el) {
 				mine.stash.push({ el: el, parent: el.parentNode, next: el.nextSibling });
 				el.parentNode.removeChild(el);
@@ -2734,6 +2670,8 @@
 		if (!input) return;
 		unswapAntibot(form);
 		input.remove();
+		var warning = form.querySelector('.nichan-bump-warning');
+		if (warning) warning.hidden = true;
 		applyFormOptions(form); // (the new-thread form again)
 		form.removeAttribute('data-nichan-goto');
 		var submit = form.querySelector('input[type="submit"][data-nichan-orig]');
@@ -2874,7 +2812,7 @@
 		bar.innerHTML = '<span class="u-group"><button type="button" class="u-now">' + T.updateNow + '</button> ' +
 			'<label><input type="checkbox" class="u-auto"> ' + T.autoUpdate + '</label> <span class="u-countdown"></span></span>' +
 			'<span class="u-group"><label><input type="checkbox" class="u-notify"> ' + T.notify + '</label> ' +
-			'<label title="' + T.push + '"><input type="checkbox" class="u-push"> ' + (EN ? 'even when the site is closed' : 'навіть якщо сайт закрито') +
+			'<label title="' + T.push + '"><input type="checkbox" class="u-push"> ' + window.nichanI18n.labels['even when the site is closed'] +
 			'</label></span><span class="u-status unimportant" role="status"></span>';
 		if (slot) slot.appendChild(bar);
 		else thread.parentNode.insertBefore(bar, thread.nextSibling);
@@ -2977,7 +2915,7 @@
 			function tick() {
 				var now = Date.now();
 				if (now >= nextUpdate) { nextUpdate = now + 5000; poll(); }
-				countdown.textContent = '(' + Math.ceil((nextUpdate - now) / 1000) + (EN ? ' s)' : ' с)');
+				countdown.textContent = '(' + Math.ceil((nextUpdate - now) / 1000) + window.nichanI18n.labels[' s)'];
 			}
 			tick();
 			timer = setInterval(tick, 1000);
@@ -3124,7 +3062,7 @@
 				var button = document.createElement('button');
 				button.type = 'button';
 				button.className = 'nichan-edit-image';
-				button.title = EN ? 'Edit image' : 'Редагувати';
+				button.title = window.nichanI18n.labels['Edit image'];
 				button.setAttribute('aria-label', button.title);
 				button.setAttribute('aria-haspopup', 'dialog');
 				button.innerHTML = FA ? '<i class="fa fa-pencil" aria-hidden="true"></i>' : '✎';
@@ -3164,8 +3102,7 @@
 	// it unfolds the rest or opens the thread); replies with their header, how many files they have and the start
 	// of their text (a click shows the whole reply). What is built stays on the page; the view is a class on <html>.
 	var OP_CHARS = 300, REPLY_CHARS = 140;
-	var V = EN ? { files: ['file attached', 'files attached'], long: 'Post too long. Click <a href="javascript:void(0)" class="nichan-cexpand">here</a> to view the full text, or <a class="nichan-open-thread" href="%s">here</a> to open the thread.', whole: 'Show the whole reply', compact: 'compact', standard: 'standard', toStandard: 'Switch to the standard view', toCompact: 'Switch to the compact view' }
-		: { files: ['файл прикріплено', 'файли прикріплено', 'файлів прикріплено'], long: 'Допис задовгий. Натисніть <a href="javascript:void(0)" class="nichan-cexpand">тут</a>, щоб переглянути текст повністю, або <a class="nichan-open-thread" href="%s">тут</a>, щоб розкрити нитку.', whole: 'Показати відповідь повністю', compact: 'стиснуто', standard: 'стандартно', toStandard: 'Перемкнути на стандартний вигляд', toCompact: 'Перемкнути на стиснутий вигляд' };
+	var V = window.nichanI18n.view;
 	function isBoardPage() { return window.active_page === 'index' || window.active_page === 'ukko'; }
 	// the visitor's choice; until they make one, the site's default (mod.php -> Сайт: назва й меню, via site-status.js)
 	function boardView() {
@@ -3378,7 +3315,7 @@
 		var forms = document.querySelectorAll('form[name="post"]');
 		if (type === 'unavailable') {
 			Array.prototype.forEach.call(forms, function (form) {
-				addCaptchaRow(form, document.createTextNode(EN ? 'Captcha is temporarily unavailable.' : 'Капча тимчасово недоступна.'));
+				addCaptchaRow(form, document.createTextNode(window.nichanI18n.labels['Captcha is temporarily unavailable.']));
 			});
 			return;
 		}
@@ -3392,7 +3329,7 @@
 			});
 			if (!document.querySelector('script[src*="recaptcha/api.js"]')) {
 				var s = document.createElement('script');
-				s.src = 'https://www.google.com/recaptcha/api.js?onload=nichanRecaptchaLoad&render=explicit&hl=' + (EN ? 'en' : 'uk');
+				s.src = 'https://www.google.com/recaptcha/api.js?onload=nichanRecaptchaLoad&render=explicit&hl=' + encodeURIComponent(window.nichan_lang.replace('_', '-'));
 				s.async = true;
 				document.head.appendChild(s);
 			} else if (window.nichanRecaptchaReady) {
@@ -3487,14 +3424,14 @@
 		}
 		var ua = navigator.userAgent;
 		var how = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? T.installIos
-			: /Android/.test(ua) ? T.installAndroid : T.installOther;
-		dialog(T.installTitle, '<p>' + how + '</p>', T.ok, closeDialog);
+			: /Android/.test(ua) ? T.installAndroid.replace('{site}', function () { return esc(SITE); }) : T.installOther;
+		dialog(T.installTitle.replace('{site}', function () { return SITE; }), '<p>' + how + '</p>', T.ok, closeDialog);
 	}
 	// Older generated pages have a placeholder for the install link in their footer.
 	function setupInstallLink() {
 		if (standalone) return;
 		Array.prototype.forEach.call(document.querySelectorAll('.nichan-app-footer'), function (p) {
-			p.innerHTML = '<a href="javascript:void(0)" class="nichan-install">' + T.installTitle + '</a>';
+			p.innerHTML = '<a href="javascript:void(0)" class="nichan-install">' + T.installTitle.replace('{site}', function () { return esc(SITE); }) + '</a>';
 			p.style.display = '';
 		});
 		Array.prototype.forEach.call(document.querySelectorAll('a.nichan-install'), function (link) {

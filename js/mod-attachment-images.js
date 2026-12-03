@@ -4,7 +4,6 @@
  */
 (function () {
     'use strict';
-    const en = window.nichan_lang === 'en';
 
     // Canvas would silently discard all but one frame. Read GIF block boundaries and the
     // animation headers of PNG/WebP before offering to paint over an existing file.
@@ -60,7 +59,7 @@
             link.href = pendingUrl || row.dataset.source;
             reset.hidden = !file;
             button.hidden = !canPaint;
-            status.textContent = file ? (en ? 'Pending save' : 'Очікує збереження') : '';
+            status.textContent = file ? window.nichanI18n.labels['Pending save'] : '';
         }
 
         input.addEventListener('change', updatePreview);
@@ -80,12 +79,11 @@
                 if (input.files[0] !== selected) return;
                 if (!still) {
                     button.hidden = true;
-                    status.textContent = en ? 'Use Replace for an animated image.' : 'Для анімації скористайтеся заміною файлу.';
+                    status.textContent = window.nichanI18n.labels['Use Replace for an animated image.'];
                     return;
                 }
                 const side = selected ? Math.max(preview.naturalWidth, preview.naturalHeight) : Math.max(row.dataset.width, row.dataset.height);
-                if (side > 2000 && !confirm(en ? 'Dead Paint will resize the longest side to 2000 pixels. Continue?' :
-                    'Dead Paint зменшить довшу сторону до 2000 пікселів. Продовжити?')) return;
+                if (side > 2000 && !confirm(window.nichanI18n.labels['Dead Paint will resize the longest side to 2000 pixels. Continue?'])) return;
                 const paint = await window.nichanLoadPaint(row.closest('form').dataset.paintScript);
                 if (input.files[0] !== selected) return;
                 paint.open(result => {
@@ -97,7 +95,7 @@
                     return true;
                 }, URL.createObjectURL(blob));
             } catch (err) {
-                status.textContent = en ? 'Could not open the image.' : 'Не вдалося відкрити зображення.';
+                status.textContent = window.nichanI18n.labels['Could not open the image.'];
             } finally {
                 button.disabled = false;
             }

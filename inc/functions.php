@@ -24,6 +24,7 @@ require_once 'inc/lock.php';
 require_once 'inc/queue.php';
 require_once 'inc/polyfill.php';
 require_once 'inc/nichan-stats.php';
+require_once 'inc/nichan-locale.php';
 require_once 'inc/nichan.php';
 require_once 'inc/nichan-stickers.php';
 require_once 'inc/nichan-faq.php';
@@ -61,17 +62,14 @@ loadConfig();
 nichan_schema_check();
 nichan_apply_site_settings(); // the site's name, address and menu links (mod.php?/nichan-site)
 
-// The site has two languages, "uk" and "en" (folders in inc/locale). Old names still found in board configs map to them.
-function nichan_locale_code($locale) {
-	$short = strtolower(substr((string)$locale, 0, 2));
-	return $short === 'uk' ? 'uk' : 'en';
-}
-
 function init_locale($locale, $error='error') {
+	$requested = $locale;
 	$locale = nichan_locale_code($locale);
 	if (extension_loaded('gettext')) {
 		// the system knows "uk_UA.UTF-8", not "uk"; gettext then finds inc/locale/uk by stripping the name
-		$system = $locale === 'uk' ? array('uk_UA.UTF-8', 'uk_UA.utf8', 'uk_UA', 'uk') : array('en_US.UTF-8', 'en_US.utf8', 'C.UTF-8', 'C');
+		$system = $locale === 'uk' ? array('uk_UA.UTF-8', 'uk_UA.utf8', 'uk_UA', 'uk') : ($locale === 'en'
+			? array('en_US.UTF-8', 'en_US.utf8', 'C.UTF-8', 'C')
+			: array($requested, $locale . '.UTF-8', $locale, 'C.UTF-8', 'C'));
 		if (setlocale(LC_ALL, $system) === false) {
 			//$error('The specified locale (' . $locale . ') does not exist on your platform!');
 		}
@@ -196,6 +194,7 @@ function loadConfig() {
 		require 'inc/config.php';
 
 		require 'inc/instance-config.php';
+		$config['nichan_site_locale'] = $config['locale'];
 
 		if (isset($board['dir']) && file_exists($board['dir'] . '/config.php')) {
 			require $board['dir'] . '/config.php';
@@ -1265,7 +1264,7 @@ function deleteFile_now($id, $remove_entirely_if_already, $file, $deleted_by) {
 	$query->execute(array(':files' => $updated, ':id' => $id, ':previous' => $post['files'])) or error(db_error($query));
 	if (!$query->rowCount()) {
 		http_response_code(409);
-		error(strpos($config['locale'], 'en') === 0 ? 'The attachments changed. Reload the page and try again.' : 'Вкладення змінилися. Оновіть сторінку і спробуйте ще раз.');
+		error(nichan_t('The attachments changed. Reload the page and try again.'));
 	}
 	foreach ($paths as $path) {
 		file_unlink($path);

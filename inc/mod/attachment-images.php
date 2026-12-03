@@ -12,9 +12,7 @@ function nichan_mod_edit_conflict() {
 	global $config;
 	http_response_code(409);
 	exit(Element('page.html', array('config' => $config, 'mod' => true, 'title' => _('Edit post'),
-		'body' => strpos($config['locale'], 'en') === 0
-			? 'This post has changed. Reload it before saving your edits.'
-			: 'Допис уже змінився. Оновіть сторінку, перш ніж зберігати свої правки.')));
+		'body' => nichan_t('This post has changed. Reload it before saving your edits.'))));
 }
 
 function nichan_mod_image_slots($post) {

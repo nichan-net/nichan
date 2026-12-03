@@ -37,7 +37,7 @@ if (typeof max_images == 'undefined') {
 
 $('<div class="dropzone-wrap" style="display: none;">'+
 	'<div class="dropzone" tabindex="0">'+
-		'<div class="file-hint">'+_('Оберіть/перетягніть/вставте файл сюди')+'</div>'+
+		'<div class="file-hint">'+window.nichanI18n.labels['Choose, drop or paste a file here']+'</div>'+
 			'<div class="file-thumbs"></div>'+
 		'</div>'+
 	'</div>'+

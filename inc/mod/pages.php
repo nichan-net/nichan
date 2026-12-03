@@ -1355,11 +1355,14 @@ function mod_move_reply($originBoard, $postID) {
 		
 		// allow thread to keep its same traits (stickied, locked, etc.)
 		$post['mod'] = true;
+		$flag_origin = nichan_flag_origin();
 		
 		if (!openBoard($targetBoard))
 			error($config['error']['noboard']);
 		
 		// create the new post 
+		if ($originBoard !== $targetBoard)
+			$post['body_nomarkup'] = nichan_reflag_body($post['body_nomarkup'], $post['ip'], $flag_origin);
 		$newID = post($post);
 		
 		if ($post['has_file']) {
@@ -1473,11 +1476,13 @@ function mod_move($originBoard, $postID) {
 		
 		// allow thread to keep its same traits (stickied, locked, etc.)
 		$post['mod'] = true;
+		$flag_origin = nichan_flag_origin();
 		
 		if (!openBoard($targetBoard))
 			error($config['error']['noboard']);
 		
 		// create the new thread
+		$post['body_nomarkup'] = nichan_reflag_body($post['body_nomarkup'], $post['ip'], $flag_origin);
 		$newID = post($post);
 	
 		$op = $post;
@@ -1546,8 +1551,9 @@ function mod_move($originBoard, $postID) {
 				}
 			}
 			
+			$post['body_nomarkup'] = nichan_reflag_body($post['body_nomarkup'], $post['ip'], $flag_origin);
 			$post['body'] = $post['body_nomarkup'];
-			
+
 			$post['op'] = false;
 			$post['tracked_cites'] = markup($post['body'], true);
 			
@@ -1816,8 +1822,7 @@ function mod_edit_post($board, $edit_raw_html, $postID) {
 			buildIndex();
 			rebuildThemes('post', $board);
 			if (!$old_images_removed)
-				error(strpos($config['locale'], 'en') === 0 ? 'Changes saved, but an old image could not be removed. Check the server error log.'
-					: 'Зміни збережено, але старе зображення не вдалося видалити. Перевірте журнал помилок сервера.');
+				error(nichan_t('Changes saved, but an old image could not be removed. Check the server error log.'));
 		}
 		
 		header('Location: ?/' . sprintf($config['board_path'], $board) . $config['dir']['res'] . link_for($post) . '#' . $postID, true, $config['redirect_http']);

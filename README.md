@@ -31,7 +31,7 @@
 ## Встановлення
 1.
    ```sh
-   git clone https://github.com/nichan-net/nichan
+   git clone https://github.com/nichan-net/nichan.git
    ```
 2. Самостійно створи порожню базу даних і пароль.
 3. У каталозі з `install.php` згенеруй одноразовий ключ.

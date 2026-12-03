@@ -4,17 +4,17 @@ require_once 'inc/functions.php';
 
 $uri = isset($_GET['board']) && is_string($_GET['board']) ? $_GET['board'] : '';
 $thread_id = isset($_GET['thread']) && is_string($_GET['thread']) && ctype_digit($_GET['thread']) ? (int)$_GET['thread'] : 0;
-$en = $uri === 'int';
+$lang = nichan_board_language($uri);
 header('X-Robots-Tag: noindex');
 header('Cache-Control: no-store');
 
-$not_found = function () use ($en) {
+$not_found = function () use (&$lang) {
 	global $config;
 	http_response_code(404);
 	echo Element('page.html', array(
-		'config' => $config,
-		'title' => $en ? 'Gallery not found' : 'Галерею не знайдено',
-		'body' => '<p style="text-align:center">' . ($en ? 'No such board or thread.' : 'Такої дошки або нитки немає.') . '</p>',
+		'config' => array_replace($config, array('locale' => $lang)),
+		'title' => nichan_t('Gallery not found', $lang),
+		'body' => '<p style="text-align:center">' . (nichan_t('No such board or thread.', $lang)) . '</p>',
 		'boardlist' => createBoardlist(),
 		'nojavascript' => true,
 	));
@@ -23,7 +23,7 @@ $not_found = function () use ($en) {
 if (!$thread_id || !preg_match('/^' . $config['board_regex'] . '$/u', $uri) || !getBoardInfo($uri) || !nichan_can_see_board($uri) || !openBoard($uri))
 	$not_found();
 
-$en = strpos($config['locale'], 'en') === 0;
+$lang = nichan_language();
 $query = prepare(sprintf('SELECT `id`, `subject`, `body_nomarkup` FROM ``posts_%s`` WHERE `id` = :id AND `thread` IS NULL', $board['uri']));
 $query->bindValue(':id', $thread_id, PDO::PARAM_INT);
 $query->execute() or error(db_error($query));
@@ -31,15 +31,7 @@ $thread = $query->fetch(PDO::FETCH_ASSOC);
 if (!$thread)
 	$not_found();
 
-$L = $en ? array(
-	'title' => 'Gallery', 'back' => 'Back to /', 'thread' => 'To thread', 'empty' => 'This thread has no files.', 'files' => 'Files',
-	'previous' => 'Previous file', 'next' => 'Next file', 'post' => 'To post', 'open' => 'Open file', 'download' => 'Download',
-	'spoiler' => 'Spoiler', 'reveal' => 'Show file', 'missing' => 'The file could not be loaded.', 'select' => 'Choose a file to view.',
-) : array(
-	'title' => 'Галерея', 'back' => 'Назад до /', 'thread' => 'До треду', 'empty' => 'У цій нитці немає файлів.', 'files' => 'Файлів',
-	'previous' => 'Попередній файл', 'next' => 'Наступний файл', 'post' => 'До допису', 'open' => 'Відкрити файл', 'download' => 'Завантажити',
-	'spoiler' => 'Спойлер', 'reveal' => 'Показати файл', 'missing' => 'Не вдалося завантажити файл.', 'select' => 'Виберіть файл для перегляду.',
-);
+$L = nichan_catalog($lang)['gallery'];
 $thread_url = $config['root'] . $board['dir'] . $config['dir']['res'] . link_for(array('id' => $thread_id, 'thread' => null));
 $files = array();
 $query = prepare(sprintf('SELECT `id`, `body_nomarkup`, `files` FROM ``posts_%s`` WHERE `id` = :op OR `thread` = :thread ORDER BY `id`', $board['uri']));

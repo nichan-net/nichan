@@ -13,40 +13,44 @@
 {% endif %}
 	<table>
 		{% if id %}<tr>
-			<td colspan="2"><div class="banner">{% trans %}Posting mode: Reply{% endtrans %} <a class="unimportant" href="{{ return }}">[{{ config.locale starts with 'en' ? 'Back to /' : 'Назад до /' }}{{ board.uri|e }}]</a></div></td>
+			<td colspan="2"><div class="banner">{% trans %}Posting mode: Reply{% endtrans %} <a class="unimportant" href="{{ return }}">[{{ nichan_t('Back to /')|e }}{{ board.uri|e }}]</a></div></td>
 		</tr>{% endif %}
+		<tr class="nichan-bump-warning"{% if not bump_reached|default(false) %} hidden{% endif %}>
+			<td colspan="2">{{ nichan_t('You are replying to a thread that has reached its bump limit.')|e }}<br>
+				{{ nichan_t('Your reply will not bump it.')|e }}</td>
+		</tr>
 		{% if not config.field_disable_name or (mod and post.mod|hasPermission(config.mod.bypass_field_disable, board.uri)) %}<tr>
 			<th>
 				{% trans %}Name{% endtrans %}
 				{{ antibot.html() }}
 			</th>
 			<td>
-				<input type="text" name="name" size="25" autocomplete="off"> {% if config.allow_no_country and config.country_flags %}<input id="no_country" name="no_country" type="checkbox"> <label for="no_country">{{ config.locale starts with 'en' ? 'Hide my flag' : 'Без прапора' }}</label>{% endif %}
+				<input type="text" name="name" size="25" autocomplete="off"> {% if config.allow_no_country and config.country_flags %}<input id="no_country" name="no_country" type="checkbox"> <label for="no_country">{{ nichan_t('Hide my flag')|e }}</label>{% endif %}
 				{{ antibot.html() }}
 			</td>
 		</tr>{% endif %}
 		{# «Параметри»: Sage (replies; kept for the thread it was used in), ОП-мітка (new threads), «Спитати долю» (boards that
 		   have it, mod.php -> board). All start unchecked; js/nichan.js: setupFormOptions(). #}
-		{% set nichan_opt_en = config.locale starts with 'en' %}
+
 		{% set nichan_opt_sage = not config.field_disable_email or (mod and post.mod|hasPermission(config.mod.bypass_field_disable, board.uri)) %}
 		<tr class="nichan-options">
 			<th>
-				{{ nichan_opt_en ? 'Options' : 'Параметри' }}
+				{{ nichan_t('Options')|e }}
 				{{ antibot.html() }}
 			</th>
 			<td>
 				{% if nichan_opt_sage %}
 				{% if config.field_email_selectbox %}
-				<label class="nichan-opt nichan-opt-sage"{% if not id %} style="display:none"{% endif %} title="{{ nichan_opt_en ? 'The reply does not bump the thread' : 'Відповідь не піднімає нитку' }}"><input type="checkbox" name="email" id="email_selectbox" value="sage" autocomplete="off"> Sage</label>
+				<label class="nichan-opt nichan-opt-sage"{% if not id %} style="display:none"{% endif %} title="{{ nichan_t('The reply does not bump the thread')|e }}"><input type="checkbox" name="email" id="email_selectbox" value="sage" autocomplete="off"> Sage</label>
 				{% else %}
 				<input type="text" name="email" size="25" maxlength="40" autocomplete="off">
 				{% endif %}
 				{% endif %}
 				{% if not id %}
-				<label class="nichan-opt nichan-opt-op" title="{{ nichan_opt_en ? 'Your replies in this thread will be marked ## OP (recognised by your password or IP)' : 'Ваші відповіді в цій нитці будуть позначені ## OP (за паролем або IP)' }}"><input type="checkbox" name="nichan_opmark" value="1" autocomplete="off"> {{ nichan_opt_en ? 'OP mark' : 'ОП-мітка' }}</label>
+				<label class="nichan-opt nichan-opt-op" title="{{ nichan_t('Your replies in this thread will be marked ## OP (recognised by your password or IP)')|e }}"><input type="checkbox" name="nichan_opmark" value="1" autocomplete="off"> {{ nichan_t('OP mark')|e }}</label>
 				{% endif %}
 				{% if config.nichan_fate %}
-				<label class="nichan-opt nichan-opt-fate" title="{{ nichan_opt_en ? 'Now and then fate says what it thinks of the post' : 'Часом доля скаже, що думає про допис' }}"><input type="checkbox" name="nichan_fate" value="1" autocomplete="off"> {{ nichan_opt_en ? 'Ask fate' : 'Спитати долю' }}</label>
+				<label class="nichan-opt nichan-opt-fate" title="{{ nichan_t('Now and then fate says what it thinks of the post')|e }}"><input type="checkbox" name="nichan_fate" value="1" autocomplete="off"> {{ nichan_t('Ask fate')|e }}</label>
 				{% endif %}
 				{{ antibot.html() }}
 				{% if not (not (config.field_disable_subject or (id and config.field_disable_reply_subject)) or (mod and post.mod|hasPermission(config.mod.bypass_field_disable, board.uri))) %}
@@ -96,7 +100,7 @@
 				<td>
 					<select name="user_flag" id="user_flag">
 						{# the first entry: the country found from the address where geolocation is on (Board settings), else no flag #}
-						<option value="">{% if config.country_flags %}{{ config.locale starts with 'en' ? 'Country (from your address)' : 'Географічна локація' }}{% else %}{{ config.locale starts with 'en' ? 'No flag' : 'Без позначки' }}{% endif %}</option>
+						<option value="">{% if config.country_flags %}{{ nichan_t('Country (from your address)')|e }}{% else %}{{ nichan_t('No flag')|e }}{% endif %}</option>
 						{% for flag, text in config.user_flags %}
 							<option value="{{ flag }}">{{ text }}</option>
 						{% endfor %}
@@ -122,7 +126,7 @@
 			</th>
 			<td>
 				<input type="file" name="file" id="upload_file">
-				{% if config.spoiler_images %}<label class="file-spoiler"><input type="checkbox" name="spoiler_files[]" value="file"> {{ config.locale starts with 'en' ? 'Spoiler' : 'Спойлер' }}</label>{% endif %}
+				{% if config.spoiler_images %}<label class="file-spoiler"><input type="checkbox" name="spoiler_files[]" value="file"> {{ nichan_t('Spoiler')|e }}</label>{% endif %}
 
 				<script type="text/javascript">if (typeof init_file_selector !== 'undefined') init_file_selector({{ config.max_images }});</script>
 
@@ -163,8 +167,8 @@
 		{% endif %}
 		{% if mod and nichan_default_capcode() %}
 		<tr>
-			<th>Капкод</th>
-			<td><label><input type="checkbox" name="nichan_capcode" value="1"> підписатися як <span class="capcode">## {{ nichan_default_capcode() }}</span></label></td>
+			<th>{{ nichan_t('Capcode')|e }}</th>
+			<td><label><input type="checkbox" name="nichan_capcode" value="1"> {{ nichan_t('sign as')|e }} <span class="capcode">## {{ nichan_default_capcode() }}</span></label></td>
 		</tr>
 		{% endif %}
 		{% if not config.field_disable_password or (mod and post.mod|hasPermission(config.mod.bypass_field_disable, board.uri)) %}<tr>
@@ -179,9 +183,9 @@
 			</td>
 		</tr>{% endif %}
 	</table>
-	<center><a href="{{ config.root }}rules.php" target="_blank">Часті запитання та правила</a></center>
+	<center><a href="{{ config.root }}rules.php" target="_blank">{{ nichan_t('Frequently asked questions and rules')|e }}</a></center>
 	{% if config.int_board %}
-	    <center><a href="{{ config.root }}intrules.php" target="_blank">FAQ and rules for /int/</a></center>
+	    <center><a href="{{ config.root }}intrules.php" target="_blank">{{ nichan_t('FAQ and rules for /int/')|e }}</a></center>
 	{% endif %}
 {{ antibot.html(true) }}
 <input type="hidden" name="hash" value="{{ antibot.hash() }}">

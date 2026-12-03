@@ -54,6 +54,8 @@ class Twig_Extensions_Extension_Tinyboard extends Twig_Extension
 			new Twig_SimpleFunction('nichan_cached_board_stats', 'nichan_cached_board_stats'),
 			new Twig_SimpleFunction('nichan_trip_html', 'nichan_trip_html'),
 			new Twig_SimpleFunction('nichan_default_capcode', 'nichan_default_capcode'),
+			new Twig_SimpleFunction('nichan_language', 'nichan_language'),
+			new Twig_SimpleFunction('nichan_t', 'nichan_template_message', array('needs_context' => true)),
 			new Twig_SimpleFunction('nichan_asset', 'nichan_asset'),
 			new Twig_SimpleFunction('nichan_stickers', 'nichan_stickers'),
 			new Twig_SimpleFunction('nichan_is_sticker', 'nichan_is_sticker'),

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ portal_en ? 'en' : 'uk' }}"{% if not classic_home %} class="portal-root"{% endif %}{% if portal_section == 'home' %} data-home-layout="{{ classic_home ? 'classic' : 'modern' }}" data-other-home="{{ (classic_home ? modern_url : classic_url)|e }}"{% endif %}>
+<html lang="{{ nichan_language(config.locale)|replace({'_':'-'}) }}"{% if not classic_home %} class="portal-root"{% endif %}{% if portal_section == 'home' %} data-home-layout="{{ classic_home ? 'classic' : 'modern' }}" data-other-home="{{ (classic_home ? modern_url : classic_url)|e }}"{% endif %}>
 <head>
 	<meta charset="utf-8">
 	{% if portal_section == 'home' %}<script>
@@ -22,7 +22,7 @@
 	{% include 'header.html' with {'page_scripts': ['js/jquery.min.js', 'js/mobile-style.js', 'js/nichan.js'], 'board': false, 'is_front_page': true, 'nojavascript': false} %}
 </head>
 <body class="active-page {{ classic_home ? 'classic-home' : 'nichan-portal' }} portal-board-nav" data-stylesheet="{{ config.default_stylesheet.1|default('default')|e }}">
-	<a class="portal-skip" href="#portal-main">{{ portal_en ? 'Skip to content' : 'До вмісту' }}</a>
+	<a class="portal-skip" href="#portal-main">{{ nichan_t('Skip to content')|e }}</a>
 	{% include 'board-menu.html' %}
 	<main id="portal-main">
 		{% block main %}
@@ -33,6 +33,6 @@
 		<div class="portal-width portal-content">{% block content %}{{ body }}{% endblock %}</div>
 		{% endblock %}
 	</main>
-	{{ nichan_footer(config, portal_en|default(false)) }}
+	{{ nichan_footer(config) }}
 </body>
 </html>

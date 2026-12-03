@@ -2,7 +2,6 @@
 (function () {
     'use strict';
     var loading;
-    var en = window.nichan_lang === 'en';
 
     function loadEditor(url) {
         if (window.nichanDeadPaint) return Promise.resolve(window.nichanDeadPaint);
@@ -54,14 +53,14 @@
                         if (onAttached) onAttached();
                         return true;
                     }
-                    alert(en ? 'All attachment slots are in use. Save the PNG or remove a file first.' : 'Усі місця для вкладень зайняті. Збережи PNG або спершу прибери один із файлів.');
+                    alert(window.nichanI18n.labels['All attachment slots are in use. Save the PNG or remove a file first.']);
                 } catch (err) {
-                    alert(en ? 'Save the PNG and choose it in the File field.' : 'Збережи PNG та вибери його в полі «Файл».');
+                    alert(window.nichanI18n.labels['Save the PNG and choose it in the File field.']);
                 }
                 return false;
             }, imageUrl);
         }).catch(function () {
-            alert(en ? 'Could not open Dead Paint. Try again.' : 'Не вдалося відкрити Dead Paint. Спробуй ще раз.');
+            alert(window.nichanI18n.labels['Could not open Dead Paint. Try again.']);
         }).finally(function () { button.removeAttribute('aria-busy'); });
     };
 })();

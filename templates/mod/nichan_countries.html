@@ -1,7 +1,7 @@
 {% macro chips(prefix, row, names) %}
 	<div class="nc-chips">
 		<input type="hidden" name="{{ prefix }}_countries" value="{{ row.countries|join(',') }}">
-		<span class="nc-list">{% for c in row.countries %}<span class="nc-chip" data-code="{{ c }}">{{ names[c] is defined ? names[c]|e : c|upper }} <a href="javascript:void(0)" class="nc-x" title="Прибрати">×</a></span>{% endfor %}</span>
+		<span class="nc-list">{% for c in row.countries %}<span class="nc-chip" data-code="{{ c }}">{{ names[c] is defined ? names[c]|e ~ ' (' ~ c|upper ~ ')' : c|upper }} <a href="javascript:void(0)" class="nc-x" title="Прибрати">×</a></span>{% endfor %}</span>
 		<select class="nc-add"><option value="">+ додати країну</option></select>
 	</div>
 {% endmacro %}
@@ -116,7 +116,7 @@
 (function () {
 	var all = document.getElementById('nc-countries');
 	var names = {};
-	Array.prototype.forEach.call(all.options, function (o) { names[o.value] = o.text.replace(/ \([A-Z]{2}\)$/, ''); });
+	Array.prototype.forEach.call(all.options, function (o) { names[o.value] = o.text; });
 	function fill(select) {
 		Array.prototype.forEach.call(all.options, function (o) { select.appendChild(o.cloneNode(true)); });
 	}

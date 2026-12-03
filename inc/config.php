@@ -936,7 +936,7 @@
  */
 
 	// Tinyboard has been translated into a few langauges. See inc/locale for available translations.
-	$config['locale'] = 'uk'; // the site's two languages: 'uk' and 'en' (folders in inc/locale)
+	$config['locale'] = 'uk'; // Installed language in inc/locale; individual boards may override it.
 
 	// Timezone to use for displaying dates/times.
 	$config['timezone'] = 'Europe/Kiev';

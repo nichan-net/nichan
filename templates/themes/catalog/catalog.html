@@ -8,7 +8,7 @@
 		  , board_name = "{{ board.uri }}";
 	</script>
 	{% include 'header.html' %}
-	<title>{{ en ? 'Catalog' : 'Каталог' }} /{{ board.uri }}/ – {{ board.title|e }}</title>
+	<title>{{ nichan_t('Catalog')|e }} /{{ board.uri }}/ – {{ board.title|e }}</title>
 	<style>
 		.nc-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center; margin: 6px 8px 14px; }
 		.nc-bar input[type=search] { width: min(260px, 70vw); }
@@ -36,34 +36,34 @@
 	{{ boardlist.top }}
 	{% if not mod %}<script>window.nichanBanner && nichanBanner(document.currentScript, '{{ board.uri }}');</script>{% endif %}
 	<header>
-		<h1>{{ en ? 'Catalog' : 'Каталог' }}&nbsp;<a href="{{ link }}">/{{ board.uri }}/</a></h1>
+		<h1>{{ nichan_t('Catalog')|e }}&nbsp;<a href="{{ link }}">/{{ board.uri }}/</a></h1>
 		<div class="subtitle">{{ board.title|e }}</div>
 	</header>
 
 	<div class="nc-bar">
-		<input type="search" id="nc-search" placeholder="{{ en ? 'search the threads' : 'пошук у нитках' }}">
-		<label>{{ en ? 'Sort' : 'Сортувати' }}:
+		<input type="search" id="nc-search" placeholder="{{ nichan_t('search the threads')|e }}">
+		<label>{{ nichan_t('Sort')|e }}:
 			<select id="nc-sort">
-				<option value="bump">{{ en ? 'by last reply' : 'за останньою відповіддю' }}</option>
-				<option value="time">{{ en ? 'newest threads' : 'спершу нові нитки' }}</option>
-				<option value="replies">{{ en ? 'most replies' : 'за кількістю відповідей' }}</option>
+				<option value="bump">{{ nichan_t('by last reply')|e }}</option>
+				<option value="time">{{ nichan_t('newest threads')|e }}</option>
+				<option value="replies">{{ nichan_t('most replies')|e }}</option>
 			</select></label>
-		<label><input type="checkbox" id="nc-large"> {{ en ? 'large pictures' : 'великі картинки' }}</label>
-		<span class="unimportant" id="nc-count">{{ threads|length }} {{ en ? 'threads' : 'ниток' }}</span>
+		<label><input type="checkbox" id="nc-large"> {{ nichan_t('large pictures')|e }}</label>
+		<span class="unimportant" id="nc-count">{{ threads|length }} {{ nichan_t('threads')|e }}</span>
 	</div>
 
 	<div class="nc-grid" id="nc-grid">
 	{% for t in threads %}
 		<a class="nc-item" href="{{ t.link }}" data-bump="{{ t.bump }}" data-time="{{ t.time }}" data-replies="{{ t.reply_count }}" data-sticky="{{ t.sticky ? 1 : 0 }}"
-			title="{{ en ? 'Last reply' : 'Остання відповідь' }}: {{ t.bump|ldate('d.m.Y H:i') }}">
-			{% if t.thumb %}<img src="{{ t.thumb }}"{% if t.file_icon %} class="file-icon"{% endif %} alt="" loading="lazy" decoding="async">{% else %}<span class="nc-noimg">{{ en ? 'no picture' : 'без картинки' }}</span>{% endif %}
-			<div class="nc-meta">{% if t.sticky %}📌 {% endif %}{% if t.locked %}🔒 {% endif %}{{ en ? 'R' : 'В' }}: {{ t.reply_count }} / {{ en ? 'I' : 'З' }}: {{ t.image_count }}</div>
+			title="{{ nichan_t('Last reply')|e }}: {{ t.bump|ldate('d.m.Y H:i') }}">
+			{% if t.thumb %}<img src="{{ t.thumb }}"{% if t.file_icon %} class="file-icon"{% endif %} alt="" loading="lazy" decoding="async">{% else %}<span class="nc-noimg">{{ nichan_t('no picture')|e }}</span>{% endif %}
+			<div class="nc-meta">{% if t.sticky %}📌 {% endif %}{% if t.locked %}🔒 {% endif %}{{ nichan_t('R')|e }}: {{ t.reply_count }} / {{ nichan_t('I')|e }}: {{ t.image_count }}</div>
 			{% if t.subject %}<div class="nc-subj">{{ t.subject|e }}</div>{% endif %}
 			<div class="nc-text">{{ t.snippet|e }}</div>
 		</a>
 	{% endfor %}
 	</div>
-	<p id="nc-none" class="unimportant" style="text-align:center;display:none">{{ en ? 'No threads match.' : 'Нічого не знайдено.' }}</p>
+	<p id="nc-none" class="unimportant" style="text-align:center;display:none">{{ nichan_t('No threads match.')|e }}</p>
 
 	{{ nichan_footer(config) }}
 	<script type="text/javascript">{% raw %}

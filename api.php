@@ -13,26 +13,26 @@ require_once 'inc/bans.php';
 
 $route = isset($_GET['route']) ? trim((string)$_GET['route'], '/') : '';
 $method = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : 'GET';
-$en = strpos($config['locale'], 'en') === 0;
+$lang = nichan_language();
 $reads = array('boards', 'thread/new', 'captcha', 'search', 'translate/languages', 'archive');
 $writes = array('post', 'delete', 'report', 'translate', 'notifications/check');
 
 if (!in_array($route, $reads) && !in_array($route, $writes))
-	nichan_api_fail(404, 'not_found', $en ? 'No such API method.' : 'Такого методу API немає.');
+	nichan_api_fail(404, 'not_found', nichan_t('No such API method.', $lang));
 if (in_array($route, $reads)) {
 	header('Access-Control-Allow-Origin: *');
 	if ($method !== 'GET' && $method !== 'HEAD')
-		nichan_api_fail(405, 'method_not_allowed', $en ? 'Use GET.' : 'Цей метод приймає лише GET.');
+		nichan_api_fail(405, 'method_not_allowed', nichan_t('Use GET.', $lang));
 } elseif ($method !== 'POST') {
-	nichan_api_fail(405, 'method_not_allowed', $en ? 'Use POST.' : 'Цей метод приймає лише POST.');
+	nichan_api_fail(405, 'method_not_allowed', nichan_t('Use POST.', $lang));
 }
 
 // ?board= / board=: a board a visitor may open, opened
 function api_open_board($uri) {
-	global $config, $en;
+	global $config, $lang;
 	$uri = (string)$uri;
 	if (!preg_match('/^' . $config['board_regex'] . '$/u', $uri) || !getBoardInfo($uri) || !nichan_can_see_board($uri, false) || !openBoard($uri))
-		nichan_api_fail(404, 'board_not_found', $en ? 'No such board.' : 'Такої дошки немає.');
+		nichan_api_fail(404, 'board_not_found', nichan_t('No such board.', $lang));
 }
 
 function api_param($name, $default = null) {
@@ -60,7 +60,7 @@ function api_ids() {
 if ($method === 'POST' && $route !== 'notifications/check' && stripos(isset($_SERVER['CONTENT_TYPE']) ? $_SERVER['CONTENT_TYPE'] : '', 'application/json') === 0) {
 	$json = json_decode((string)file_get_contents('php://input', false, null, 0, 65536), true);
 	if (!is_array($json))
-		nichan_api_fail(400, 'bad_request', $en ? 'The body is not JSON.' : 'Тіло запиту — не JSON.');
+		nichan_api_fail(400, 'bad_request', nichan_t('The body is not JSON.', $lang));
 	foreach ($json as $k => $v)
 		if (is_string($v) || is_int($v))
 			$_POST[$k] = (string)$v;
@@ -71,15 +71,15 @@ switch ($route) {
 case 'archive':
 	// a page of the board's archive (inc/nichan-notify.php): the archived threads' first posts, as in catalog.json
 	if (($wait = nichan_rate_per_minute('archive', nichan_translate_who($_SERVER['REMOTE_ADDR']), NICHAN_ARCHIVE_PER_MINUTE)))
-		nichan_api_fail(429, 'rate_limited', $en ? 'Too many requests. Try again in a minute.' : 'Забагато запитів. Спробуйте за хвилину.',
+		nichan_api_fail(429, 'rate_limited', nichan_t('Too many requests. Try again in a minute.', $lang),
 			array('retry_after' => api_retry($wait)));
 	api_open_board(api_param('board', ''));
 	$limit = api_param('limit', '50');
 	if (!ctype_digit($limit) || (int)$limit < 1 || (int)$limit > 100)
-		nichan_api_fail(400, 'bad_request', $en ? 'limit must be 1-100.' : 'limit має бути від 1 до 100.');
+		nichan_api_fail(400, 'bad_request', nichan_t('limit must be 1-100.', $lang));
 	$after = null;
 	if (($cursor = api_param('cursor')) !== null && ($after = nichan_archive_cursor_key($board['uri'], $cursor)) === false)
-		nichan_api_fail(400, 'cursor_invalid', $en ? 'The cursor is not valid. Start the list again.' : 'Недійсний курсор. Почніть список спочатку.');
+		nichan_api_fail(400, 'cursor_invalid', nichan_t('The cursor is not valid. Start the list again.', $lang));
 	if (nichan_archive_pages() <= 0)
 		nichan_api_send(200, array('board' => $board['uri'], 'available' => false, 'threads' => array(), 'nextCursor' => null), 'no-cache', true);
 	$page = nichan_archive_page($board['uri'], (int)$limit, $after);
@@ -89,26 +89,26 @@ case 'notifications/check':
 	// what is new on the boards and in the threads the app follows (inc/nichan-notify.php); it only reads
 	header('Cache-Control: private, no-store');
 	if (($wait = nichan_notify_rate(nichan_translate_who($_SERVER['REMOTE_ADDR']))))
-		nichan_api_fail(429, 'rate_limited', $en ? 'Too many checks. Try again in a minute.' : 'Забагато перевірок. Спробуйте за хвилину.',
+		nichan_api_fail(429, 'rate_limited', nichan_t('Too many checks. Try again in a minute.', $lang),
 			array('retry_after' => api_retry($wait)));
 	if (isset($_SERVER['CONTENT_LENGTH']) && (int)$_SERVER['CONTENT_LENGTH'] > NICHAN_NOTIFY_BODY)
-		nichan_api_fail(413, 'too_large', $en ? 'The request is too large.' : 'Запит завеликий.');
+		nichan_api_fail(413, 'too_large', nichan_t('The request is too large.', $lang));
 	$raw = (string)file_get_contents('php://input', false, null, 0, NICHAN_NOTIFY_BODY + 1);
 	$req = json_decode($raw, true);
 	if (strlen($raw) > NICHAN_NOTIFY_BODY)
-		nichan_api_fail(413, 'too_large', $en ? 'The request is too large.' : 'Запит завеликий.');
-	$bad = function ($what) use ($en) {
-		nichan_api_fail(400, 'bad_request', ($en ? 'Bad request: ' : 'Некоректний запит: ') . $what);
+		nichan_api_fail(413, 'too_large', nichan_t('The request is too large.', $lang));
+	$bad = function ($what) use ($lang) {
+		nichan_api_fail(400, 'bad_request', nichan_t('Bad request: ', $lang) . $what);
 	};
 	if (!is_array($req) || ($req && array_keys($req) === range(0, count($req) - 1)))
-		$bad($en ? 'the body must be a JSON object' : 'тіло має бути JSON-об’єктом');
+		$bad(nichan_t('the body must be a JSON object', $lang));
 	$lists = array();
 	foreach (array('boards' => NICHAN_NOTIFY_BOARDS, 'threads' => NICHAN_NOTIFY_THREADS, 'ownPosts' => NICHAN_NOTIFY_OWN) as $key => $max) {
 		$list = isset($req[$key]) ? $req[$key] : array();
 		if (!is_array($list) || ($list && array_keys($list) !== range(0, count($list) - 1)))
 			$bad("$key");
 		if (count($list) > $max)
-			nichan_api_fail(400, 'too_many_items', ($en ? "At most $max items in " : "Щонайбільше $max елементів у ") . $key . '.');
+			nichan_api_fail(400, 'too_many_items', sprintf(nichan_t('At most %1$d items in %2$s.', $lang), $max, $key));
 		foreach ($list as $i => $it) {
 			$ok = is_array($it) && isset($it['board']) && is_string($it['board']) && $it['board'] !== '' && strlen($it['board']) <= 58;
 			if ($ok && $key !== 'boards')
@@ -131,13 +131,13 @@ case 'notifications/check':
 		if (isset($seen['b:' . $it['board']]))
 			continue;
 		$seen['b:' . $it['board']] = true;
-		$out['boards'][] = nichan_notify_board($it['board'], isset($it['cursor']) ? $it['cursor'] : null, $en);
+		$out['boards'][] = nichan_notify_board($it['board'], isset($it['cursor']) ? $it['cursor'] : null, $lang);
 	}
 	foreach ($lists['threads'] as $it) {
 		if (isset($seen['t:' . $it['board'] . ':' . $it['thread']]))
 			continue;
 		$seen['t:' . $it['board'] . ':' . $it['thread']] = true;
-		$out['threads'][] = nichan_notify_thread($it['board'], $it['thread'], isset($it['cursor']) ? $it['cursor'] : null, $own, $en);
+		$out['threads'][] = nichan_notify_thread($it['board'], $it['thread'], isset($it['cursor']) ? $it['cursor'] : null, $own, $lang);
 	}
 	nichan_api_send(200, $out, 'private, no-store');
 
@@ -150,17 +150,17 @@ case 'translate/languages':
 case 'translate':
 	// a post of the site into one of nichan_translate_languages() (inc/nichan-translate.php); never any other text
 	if (!nichan_translate_ready())
-		nichan_api_fail(503, 'not_configured', $en ? 'Translation is not available.' : 'Переклад недоступний.');
+		nichan_api_fail(503, 'not_configured', nichan_t('Translation is not available.', $lang));
 	$to = nichan_translate_language(api_param('to', ''));
 	if ($to === null)
-		nichan_api_fail(400, 'unsupported_language', $en ? 'This language is not offered.' : 'Переклад цією мовою недоступний.');
+		nichan_api_fail(400, 'unsupported_language', nichan_t('This language is not offered.', $lang));
 	api_open_board(api_param('board', ''));
 	$id = api_param('post', '');
 	if (!ctype_digit($id) || (int)$id < 1)
-		nichan_api_fail(400, 'bad_request', $en ? 'Which post?' : 'Не вказано допис.');
+		nichan_api_fail(400, 'bad_request', nichan_t('Which post?', $lang));
 	$who = nichan_translate_who($_SERVER['REMOTE_ADDR']);
 	if (nichan_rate_count('translate', $who, 600) >= NICHAN_TRANSLATE_REQUESTS_10MIN)
-		nichan_api_fail(429, 'rate_limited', $en ? 'Too many translations. Try again in a few minutes.' : 'Забагато перекладів. Спробуйте за кілька хвилин.',
+		nichan_api_fail(429, 'rate_limited', nichan_t('Too many translations. Try again in a few minutes.', $lang),
 			array('retry_after' => api_retry(nichan_rate_wait('translate', $who, 600))));
 	nichan_rate_hit('translate', $who);
 
@@ -168,14 +168,14 @@ case 'translate':
 	$query->bindValue(':id', (int)$id, PDO::PARAM_INT);
 	$query->execute() or error(db_error($query));
 	if (!($row = $query->fetch(PDO::FETCH_ASSOC)))
-		nichan_api_fail(404, 'post_not_found', $en ? 'No such post.' : 'Такого допису немає.');
+		nichan_api_fail(404, 'post_not_found', nichan_t('No such post.', $lang));
 	$subject = trim((string)$row['subject']);
 	$text = nichan_translate_source($row['body_nomarkup']);
 	if ($subject === '' && $text === '')
-		nichan_api_fail(400, 'nothing_to_translate', $en ? 'The post has no text.' : 'У дописі немає тексту.');
+		nichan_api_fail(400, 'nothing_to_translate', nichan_t('The post has no text.', $lang));
 	$chars = mb_strlen($subject) + mb_strlen($text);
 	if ($chars > NICHAN_TRANSLATE_MAX_CHARS)
-		nichan_api_fail(413, 'too_long', $en ? 'The post is too long to translate.' : 'Допис задовгий для перекладу.');
+		nichan_api_fail(413, 'too_long', nichan_t('The post is too long to translate.', $lang));
 
 	$hash = md5($to . "\0" . $subject . "\0" . $text);
 	if ($kept = nichan_translation_get($board['uri'], (int)$id, $to, $hash))
@@ -188,7 +188,7 @@ case 'translate':
 	elseif (nichan_translate_used($who, 86400) + $chars > NICHAN_TRANSLATE_IP_DAY)
 		$wait = nichan_translate_wait($who, 86400, NICHAN_TRANSLATE_IP_DAY, $chars);
 	if (isset($wait))
-		nichan_api_fail(429, 'rate_limited', $en ? 'Too many translations. Try again later.' : 'Забагато перекладів. Спробуйте пізніше.',
+		nichan_api_fail(429, 'rate_limited', nichan_t('Too many translations. Try again later.', $lang),
 			array('retry_after' => api_retry($wait)));
 	$budget = nichan_translate_budgets();
 	if (nichan_translate_month_used() + $chars > $budget['month'])
@@ -196,7 +196,7 @@ case 'translate':
 	elseif (nichan_translate_used(null, 86400) + $chars > $budget['day'])
 		$wait = nichan_translate_wait(null, 86400, $budget['day'], $chars);
 	if (isset($wait))
-		nichan_api_fail(503, 'translate_unavailable', $en ? 'Translation is unavailable for now. Try again later.' : 'Переклад тимчасово недоступний. Спробуйте пізніше.',
+		nichan_api_fail(503, 'translate_unavailable', nichan_t('Translation is unavailable for now. Try again later.', $lang),
 			array('retry_after' => api_retry($wait)));
 
 	$texts = $subject !== '' ? array($subject, $text) : array($text);
@@ -206,7 +206,7 @@ case 'translate':
 	if (isset($res['error'])) {
 		$extra = $res['retry_after'] ? array('retry_after' => api_retry($res['retry_after'])) : array();
 		nichan_api_fail(503, $res['error'] === 429 ? 'translate_busy' : 'translate_unavailable',
-			$en ? 'Translation is unavailable for now. Try again later.' : 'Переклад тимчасово недоступний. Спробуйте пізніше.', $extra);
+			nichan_t('Translation is unavailable for now. Try again later.', $lang), $extra);
 	}
 	nichan_translate_count($who, $chars);
 	$out_subject = $subject !== '' ? $res['texts'][0] : null;
@@ -223,12 +223,12 @@ case 'search':
 		function ($word) { return mb_strlen($word) >= 2; }
 	))), 0, 6);
 	if ($q !== '' && (!$words || mb_strlen(implode('', $words)) < 3))
-		nichan_api_fail(400, 'bad_request', $en ? 'Type at least 3 letters.' : 'Введіть щонайменше 3 літери.');
+		nichan_api_fail(400, 'bad_request', nichan_t('Type at least 3 letters.', $lang));
 
 	$search_boards = array_column(nichan_boards_for(false), 'title', 'uri');
 	$board_uri = isset($_GET['board']) && is_string($_GET['board']) ? $_GET['board'] : '';
 	if ($board_uri !== '' && !isset($search_boards[$board_uri]))
-		nichan_api_fail(404, 'board_not_found', $en ? 'No such board.' : 'Такої дошки немає.');
+		nichan_api_fail(404, 'board_not_found', nichan_t('No such board.', $lang));
 
 	$results = array();
 	$next_cursor = null;
@@ -246,7 +246,7 @@ case 'search':
 		if ((int)$rate['mine'] >= $per_ip || (int)$rate['overall'] >= $overall) {
 			header('Retry-After: 120');
 			nichan_api_fail(429, 'rate_limited',
-				$en ? 'Too many searches. Try again in a minute or two.' : 'Забагато пошуків. Спробуйте ще раз за хвилину-дві.',
+				nichan_t('Too many searches. Try again in a minute or two.', $lang),
 				array('retry_after' => 120));
 		}
 		$rate_query = prepare("INSERT INTO ``search_queries`` (`ip`, `time`, `query`) VALUES (:ip, :time, '')");
@@ -314,7 +314,7 @@ case 'boards':
 		$uri = $b['uri'];
 		$closed = nichan_posting_closed($uri);
 		$geo = nichan_board_geo_mode($uri);
-		$board_en = nichan_board_is_english($uri);
+		$board_lang = nichan_board_language($uri);
 		// flags the author may pick, and the board's own pictures for flags (the site draws them with CSS:
 		// static/flags/custom.css, geo.css); a code not listed is static/flags/<code>.png, a region of Ukraine is ua's
 		$root = $config['root'] . 'static/flags/';
@@ -337,8 +337,8 @@ case 'boards':
 			'uri' => $uri,
 			'title' => $b['title'],
 			'subtitle' => isset($b['subtitle']) && $b['subtitle'] !== '' ? $b['subtitle'] : null,
-			'lang' => $board_en ? 'en' : 'uk',
-			'closed' => $closed ? nichan_posting_closed_message($closed, $board_en) : null,
+			'lang' => $board_lang,
+			'closed' => $closed ? nichan_posting_closed_message($closed, $board_lang) : null,
 			'captcha' => nichan_captcha_type_for($uri, $ip) ?: null,
 			'anonymous' => (string)$config['anonymous'],
 			'name_field' => empty($config['field_disable_name']),
@@ -360,8 +360,8 @@ case 'boards':
 		);
 	}
 	// the captcha may depend on the visitor's country: not for shared caches
-	nichan_api_send(200, array('api' => 1, 'site' => array('name' => $en ? $config['nichan_site']['name_en'] : $config['nichan_site']['name'],
-		'closed' => nichan_site_closed() ? nichan_posting_closed_message('site', $en) : null), 'boards' => $out), 'private, no-cache', true);
+	nichan_api_send(200, array('api' => 1, 'site' => array('name' => substr($lang, 0, 2) === 'en' ? $config['nichan_site']['name_en'] : $config['nichan_site']['name'],
+		'closed' => nichan_site_closed() ? nichan_posting_closed_message('site', $lang) : null), 'boards' => $out), 'private, no-cache', true);
 
 case 'thread/new':
 	// the thread's replies after a given one (for refreshing a thread the app already shows), in the format of res/<id>.json
@@ -372,7 +372,7 @@ case 'thread/new':
 	$query->bindValue(':id', $thread, PDO::PARAM_INT);
 	$query->execute() or error(db_error($query));
 	if (!($op = $query->fetch(PDO::FETCH_ASSOC)))
-		nichan_api_fail(404, 'thread_not_found', $en ? 'The thread is gone (deleted or archived).' : 'Нитки вже немає (видалена або в архіві).');
+		nichan_api_fail(404, 'thread_not_found', nichan_t('The thread is gone (deleted or archived).', $lang));
 	// The site rewrites res/<id>.json on every change of the thread (a post, an edit, a deletion, a lock), so the
 	// answer's validator comes from that file and the query: an unchanged thread is answered 304 without reading it.
 	$etag = $modified = null;
@@ -408,14 +408,14 @@ case 'captcha':
 	api_open_board(api_param('board', ''));
 	$type = nichan_captcha_type_for($board['uri'], $_SERVER['REMOTE_ADDR']);
 	if ($type === 'unavailable')
-		nichan_api_fail(503, 'captcha_unavailable', $en ? 'Captcha is temporarily unavailable.' : 'Капча тимчасово недоступна.');
+		nichan_api_fail(503, 'captcha_unavailable', nichan_t('Captcha is temporarily unavailable.', $lang));
 	if ($type === 'recaptcha')
 		nichan_api_send(200, array('type' => 'recaptcha', 'key' => (string)nichan_setting('recaptcha_public', '')));
 	if ($type !== 'uk' && $type !== 'en')
 		nichan_api_send(200, array('type' => null));
 	// every picture costs drawing and a database row: at most 30 in 10 minutes from one IP (shared with captcha.php)
 	if (nichan_rate_count('captcha', $_SERVER['REMOTE_ADDR'], 600) >= 30)
-		nichan_api_fail(429, 'rate_limited', $type === 'en' ? 'Too many pictures. Try again in a few minutes.' : 'Забагато картинок. Спробуйте за кілька хвилин.',
+		nichan_api_fail(429, 'rate_limited', nichan_t('Too many pictures. Try again in a few minutes.', $type),
 			array('retry_after' => max(60, nichan_rate_wait('captcha', $_SERVER['REMOTE_ADDR'], 600))));
 	nichan_rate_hit('captcha', $_SERVER['REMOTE_ADDR']);
 	list($id, $png) = nichan_captcha_new($type);
@@ -445,7 +445,7 @@ case 'post':
 		if (!isset($_FILES[$k]))
 			continue;
 		if (is_array($_FILES[$k]['name']))
-			nichan_api_fail(400, 'bad_request', $en ? "One file per field: $k" : "Один файл на поле: $k");
+			nichan_api_fail(400, 'bad_request', sprintf(nichan_t('One file per field: %s', $lang), $k));
 		if ($_FILES[$k]['error'] === UPLOAD_ERR_NO_FILE)
 			continue;
 		$files[$k] = $_FILES[$k];

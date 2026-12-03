@@ -5,7 +5,6 @@
 	var form = document.forms.postcontrols;
 	if (!box || !form || !window.fetch) return;
 	var showThreads = box.querySelector('button');
-	var en = window.nichan_lang === 'en';
 	var initialLast = 0, pending = [], timer, etag, polling = false;
 	var delay = 30000;
 	form.querySelectorAll('.thread[data-last-reply]').forEach(function (thread) {
@@ -45,7 +44,7 @@
 			button.remove();
 			etag = null;
 		}).catch(function () {
-			button.textContent = en ? 'Retry loading replies' : 'Спробувати завантажити відповіді ще раз';
+			button.textContent = window.nichanI18n.labels['Retry loading replies'];
 		}).finally(function () { button.disabled = false; });
 	}
 
@@ -66,12 +65,12 @@
 		}
 		// Simultaneous deletions can make a count difference smaller than the number of arrivals.
 		var diff = row.replies - Number(thread.dataset.replies);
-		button.textContent = (en ? 'Show new replies' : 'Показати нові відповіді') + (diff > 0 ? ' (+' + diff + ')' : '');
+		button.textContent = window.nichanI18n.labels['Show new replies'] + (diff > 0 ? ' (+' + diff + ')' : '');
 	}
 
 	function showPending() {
 		showThreads.hidden = pending.length === 0;
-		showThreads.textContent = (en ? 'Show new threads' : 'Показати нові нитки') + ' (+' + pending.length + ')';
+		showThreads.textContent = window.nichanI18n.labels['Show new threads'] + ' (+' + pending.length + ')';
 	}
 	showThreads.addEventListener('click', function () {
 		showThreads.disabled = true;
@@ -94,7 +93,7 @@
 			showPending();
 			etag = null;
 		}).catch(function () {
-			showThreads.textContent = en ? 'Retry loading threads' : 'Спробувати завантажити нитки ще раз';
+			showThreads.textContent = window.nichanI18n.labels['Retry loading threads'];
 		}).finally(function () { showThreads.disabled = false; });
 	});
 

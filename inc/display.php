@@ -268,9 +268,7 @@ function truncate($body, $url, $max_lines = false, $max_chars = false) {
 		// opens the post in its thread), the second one opens the thread.
 		global $config;
 		$thread_url = preg_replace('/#.*$/', '', $url);
-		$body .= '<span class="toolong">' . sprintf(strpos($config['locale'], 'en') === 0
-			? 'Post too long. Click <a class="nichan-expand" href="%s">here</a> to view the full text, or <a class="nichan-open-thread" href="%s">here</a> to open the thread.'
-			: 'Допис задовгий. Натисніть <a class="nichan-expand" href="%s">тут</a>, щоб переглянути текст повністю, або <a class="nichan-open-thread" href="%s">тут</a>, щоб розкрити нитку.',
+		$body .= '<span class="toolong">' . sprintf(nichan_t('Post too long. Click <a class="nichan-expand" href="%s">here</a> to view the full text, or <a class="nichan-open-thread" href="%s">here</a> to open the thread.'),
 			$url, $thread_url) . '</span>';
 	}
 	

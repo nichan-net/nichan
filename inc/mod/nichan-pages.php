@@ -413,6 +413,14 @@ function mod_nichan_boards() {
 			}
 		}
 		if ($can_close_site) {
+			// Older open admin forms do not include the snow control.
+			if (isset($_POST['snow_enabled'])) {
+				$snow = $_POST['snow_enabled'] === '1' ? 1 : 0;
+				if ($snow !== (int)nichan_setting('snow_enabled', 1)) {
+					nichan_set_setting('snow_enabled', $snow);
+					$changes[] = 'snow ' . ($snow ? 'on' : 'off');
+				}
+			}
 			$site = isset($_POST['site_closed']) ? 1 : 0;
 			if ($site != (int)nichan_setting('site_closed', 0)) {
 				nichan_set_setting('site_closed', $site);
@@ -508,6 +516,7 @@ function mod_nichan_boards() {
 	mod_page('Налаштування дошок', 'mod/nichan_boards.html', array(
 		'boards' => $boards,
 		'site_closed' => nichan_site_closed(),
+		'snow_enabled' => (bool)nichan_setting('snow_enabled', 1),
 		'captcha_all' => (bool)nichan_setting('captcha_all', 0),
 		'recaptcha_ready' => $recaptcha_ready,
 		'text_ready' => $text_ready,
@@ -1846,12 +1855,12 @@ function mod_nichan_countries() {
 				else
 					$p['messages']['default'] = $text;
 				modLog('Changed the default message of the block by country');
-			} elseif (isset($_POST['add_message']) && preg_match('/^[a-z]{2}$/', $code = strtolower(trim((string)$_POST['code'])))) {
+			} elseif (isset($_POST['add_message']) && ($code = nichan_country_rule_code($_POST['code'] ?? null)) !== null) {
 				$text = mb_substr(trim((string)$_POST['message']), 0, 500);
 				if ($text !== '')
 					$p['messages'][$code] = $text;
 				modLog('Set the block message for ' . strtoupper($code));
-			} elseif (isset($_POST['remove_message']) && preg_match('/^[a-z]{2}$/', $code = (string)$_POST['remove_message'])) {
+			} elseif (isset($_POST['remove_message']) && ($code = nichan_country_rule_code($_POST['remove_message'])) !== null) {
 				unset($p['messages'][$code]);
 				modLog('Removed the block message for ' . strtoupper($code));
 			}
@@ -1883,20 +1892,22 @@ function mod_nichan_countries() {
 	));
 }
 
-// array('xx' => 'name') of every country, sorted by name; from the intl extension (empty without it).
+// ISO 3166-1 alpha-2 plus XK (Kosovo in GeoIP). ICU supplies labels, including for retired codes.
 function nichan_country_names() {
-	if (!class_exists('Locale'))
-		return array();
-	$unknown = Locale::getDisplayRegion('-ZZ', 'uk');
-	$skip = array('EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'ZZ');
+	$codes = 'ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bl bm bn bo bq '
+		. 'br bs bt bv bw by bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm '
+		. 'do dz ec ee eg eh er es et fi fj fk fm fo fr ga gb gd ge gf gg gh gi gl gm gn gp gq gr gs '
+		. 'gt gu gw gy hk hm hn hr ht hu id ie il im in io iq ir is it je jm jo jp ke kg kh ki km kn '
+		. 'kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq '
+		. 'mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm '
+		. 'pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st sv '
+		. 'sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug um us uy uz va vc ve vg vi '
+		. 'vn vu wf ws xk ye yt za zm zw';
 	$names = array();
-	foreach (range('A', 'Z') as $a)
-		foreach (range('A', 'Z') as $b) {
-			$code = $a . $b;
-			$name = Locale::getDisplayRegion('-' . $code, 'uk');
-			if ($name && $name !== $code && $name !== $unknown && !in_array($code, $skip))
-				$names[strtolower($code)] = $name;
-		}
+	foreach (explode(' ', $codes) as $code) {
+		$iso = strtoupper($code);
+		$names[$code] = class_exists('Locale') ? (Locale::getDisplayRegion('-' . $iso, 'uk') ?: $iso) : $iso;
+	}
 	if (class_exists('Collator'))
 		(new Collator('uk'))->asort($names);
 	else

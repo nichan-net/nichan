@@ -19,7 +19,8 @@ $(document).ready(function(){
 
 	var do_expand = function() {
 		$(this)
-			.html($(this).text().replace(_("Натисніть «Відповісти», щоб побачити."), '<a href="javascript:void(0)">'+_("Розгорнути")+'</a>.'))
+			.find('.nichan-expand-prompt')
+			.empty().append($('<a href="javascript:void(0)"></a>').text(window.nichanI18n.labels['Expand']), '.')
 			.find('a').click(window.expand_fun = function() {
 				var thread = $(this).parents('[id^="thread_"]');
 				var id = thread.attr('id').replace(/^thread_/, '');
@@ -47,7 +48,7 @@ $(document).ready(function(){
 
 						thread.find("span.omitted").css('display', 'none');
 
-						$('<span class="omitted hide-expanded"><a href="javascript:void(0)">' + _('Сховати розкриті дописи') + '</a>.</span>')
+						$('<span class="omitted hide-expanded"><a href="javascript:void(0)">' + window.nichanI18n.labels['Hide expanded posts'] + '</a>.</span>')
 							.insertAfter(thread.find('.op div.body, .op span.omitted').last())
 							.click(function() {
 								thread.find('.expanded').remove();

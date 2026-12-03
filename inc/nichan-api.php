@@ -100,7 +100,7 @@ function nichan_api_error($message) {
 		nichan_api_fail($status, $code, $text, $extra);
 	}
 	if (stripos($text, 'database error') !== false)
-		nichan_api_fail(500, 'server_error', strpos($config['locale'], 'en') === 0 ? 'Something went wrong on the site. Try again later.' : 'Щось пішло не так на сайті. Спробуйте пізніше.');
+		nichan_api_fail(500, 'server_error', nichan_t('Something went wrong on the site. Try again later.'));
 	// the message of $config['error'][key] (sprintf'ed ones too: their %s / {name} parts match anything)
 	foreach ($codes as $key => $how) {
 		if (!isset($config['error'][$key]))
@@ -115,8 +115,7 @@ function nichan_api_error($message) {
 // checkBan() in API mode: what the app shows instead of the ban page (inc/functions.php)
 function nichan_api_banned(array $ban) {
 	global $config;
-	$en = strpos($config['locale'], 'en') === 0;
-	nichan_api_fail(403, 'banned', $en ? 'You are banned.' : 'Вас заблоковано.', array('ban' => array(
+	nichan_api_fail(403, 'banned', nichan_t('You are banned.'), array('ban' => array(
 		'id' => (int)$ban['id'],
 		'board' => $ban['board'] ? $ban['board'] : null,
 		'reason' => $ban['reason'] !== null && $ban['reason'] !== '' ? nichan_api_text($ban['reason']) : null,
