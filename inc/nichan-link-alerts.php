@@ -21,6 +21,23 @@ function nichan_link_alert_domains() {
 	return nichan_setting('link_alert_domains', "youtube.com\nyoutu.be\nyoutube-nocookie.com\nwikipedia.org\nt.me\ntelegram.me\ntelegram.org");
 }
 
+function nichan_link_alert_filenames() {
+	return nichan_setting('link_alert_filenames', "*.gif\n*.mp4");
+}
+
+function nichan_link_alert_parse_filenames($input) {
+	$names = array();
+	foreach (preg_split('/\R/u', $input) as $i => $line) {
+		$name = mb_strtolower(trim($line), 'UTF-8');
+		if ($name === '') continue;
+		// Limit extension-wide exceptions to common media formats to avoid trusting a whole domain zone.
+		if (strlen($name) > 255 || !preg_match('~^(?:\*\.(?:gif|png|jpe?g|webp|avif|bmp|mp4|webm|mp3|ogg|wav|flac)|[\p{L}\p{N}_-][\p{L}\p{M}\p{N}_-]*(?:\.[\p{L}\p{M}\p{N}_-]+)*\.[a-z][a-z0-9]{0,15})$~uD', $name))
+			throw new InvalidArgumentException('Перевірте назву файлу в рядку ' . ($i + 1) . '. Наприклад: шок.gif або *.gif.');
+		$names[$name] = true;
+	}
+	return implode("\n", array_keys($names));
+}
+
 function nichan_link_alert_parse_domains($input) {
 	$domains = array();
 	$label = '[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{N}])?';
@@ -34,8 +51,28 @@ function nichan_link_alert_parse_domains($input) {
 	return implode("\n", array_keys($domains));
 }
 
+function nichan_link_alert_strip_filenames($text, $names) {
+	$token = '~(?<![^\s(\[{"\'«“„])[\p{L}\p{N}_-][\p{L}\p{M}\p{N}_-]*(?:\.[\p{L}\p{M}\p{N}_-]+)*\.([a-z][a-z0-9]{0,15})(?=[.!?,:;…]*(?:[\s)\]}"\'»”]|$))~iu';
+	return preg_replace_callback($token, static function ($m) use ($names) {
+		$name = mb_strtolower($m[0], 'UTF-8');
+		if (strpos($name, 'www.') === 0) return $m[0];
+		return isset($names[$name]) || isset($names['*.' . strtolower($m[1])]) ? ' ' : $m[0];
+	}, $text) ?? $text;
+}
+
 function nichan_link_alert_has_link($source) {
 	$text = nichan_normalize_link_text($source);
+	$filenames = nichan_link_alert_filenames();
+	if ($filenames !== '' && strpos($source, '.') !== false) {
+		$names = array_fill_keys(explode("\n", $filenames), true);
+		$literal = nichan_link_alert_strip_filenames($source, $names);
+		// Only ignore a literal name that remains standalone after decoding hidden URLs.
+		if ($literal !== $source) {
+			$without_files = nichan_normalize_link_text($literal);
+			if ($without_files === nichan_link_alert_strip_filenames($text, $names))
+				$text = $without_files;
+		}
+	}
 	// Percent-decoding can turn part of the original URL authority into an apparent path.
 	if (strpos($text, '@') !== false && preg_match('~//[^/?#\s<>"\'«»()\[\]{},;|]*@~u',
 		html_entity_decode($source, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) return true;

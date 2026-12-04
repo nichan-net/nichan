@@ -1,0 +1,17 @@
+{% extends 'portal.html' %}
+{% block main %}
+{% import 'portal_feed.html' as feed %}
+<div class="portal-width portal-content portal-missing">
+	<header>
+		{% if picture %}<img src="{{ picture|e }}" alt="">{% endif %}
+		<h1>{{ title|e }}</h1>
+		{% set search_link %}<a href="{{ config.root|e }}search.php">{{ nichan_t('the search page')|e }}</a>{% endset %}
+		<p>{{ nichan_t('Use %s, or write something of your own.')|e|replace({'%s': search_link})|raw }}</p>
+	</header>
+	<section class="portal-stream" aria-labelledby="latest-posts">
+		<h2 id="latest-posts">{{ nichan_t('Newest posts')|e }}</h2>
+		<ul class="portal-list">{% for post in recent_posts %}{{ feed.feed_row(post, false) }}
+			{% else %}<li>{{ nichan_t('No posts yet.')|e }}</li>{% endfor %}</ul>
+	</section>
+</div>
+{% endblock %}

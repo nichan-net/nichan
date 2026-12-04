@@ -1,5 +1,9 @@
 {
   "messages": {
+    "404 - Nothing found": "404 - Нічого не знайдено",
+    "Use %s, or write something of your own.": "Скористайся %s, або напиши щось своє.",
+    "the search page": "пошуком",
+    "Newest posts": "Найновіші дописи",
     "No such API method.": "Такого методу API немає.",
     "Use GET.": "Цей метод приймає лише GET.",
     "Use POST.": "Цей метод приймає лише POST.",
@@ -164,6 +168,7 @@
     "omitted.": "пропущено.",
     "Click Reply to view.": "Натисніть «Відповісти», щоб побачити.",
     "Thread No.": "Нитка №",
+    "Thread No. %d": "Нитка №%d",
     "Popular threads": "Популярні нитки",
     "No posts yet.": "Дописи ще не з’явилися.",
     "No threads yet.": "Ниток поки немає.",

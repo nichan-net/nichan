@@ -10,30 +10,50 @@ if (preg_match('/\.(jpe?g|png|gif|webp|webm|mp4|mp3|ogg|svg|ico|css|js|json|map|
 	exit;
 }
 
-require_once 'inc/functions.php';
+header('Cache-Control: no-store');
+require_once __DIR__ . '/inc/functions.php';
+require_once __DIR__ . '/inc/nichan-front-feed.php';
 
-$body = '<div class="nichan-404">'
-	. '<img src="' . $config['root'] . 'images/greetings-notext.png" alt="' . htmlspecialchars($config['nichan_site']['name']) . '">'
-	. '<p>Такої сторінки не існує, сталкере!</p>'
-	. '<p class="unimportant">Можливо, тред видалили або він пішов в архів. Подивіться свіжі нитки на дошках нижче.</p>'
-	. '<ul class="nichan-404-boards">';
-foreach (nichan_boards_for(false) as $b) {
-	$body .= '<li><a href="' . $config['root'] . htmlspecialchars($b['uri']) . '/">/' . htmlspecialchars($b['uri']) . '/ – '
-		. htmlspecialchars($b['title']) . '</a></li>';
+$pictures = array();
+foreach (glob(__DIR__ . '/images/404/*') ?: array() as $file) {
+	if (is_file($file) && preg_match('/\.(?:png|jpe?g|gif|webp|avif)$/iD', $file))
+		$pictures[] = basename($file);
 }
-$body .= '</ul><p><a href="' . $config['root'] . '">На головну</a></p></div>'
-	. '<style>
-		.nichan-404 { text-align: center; max-width: 700px; margin: 0 auto; padding: 0 10px; }
-		.nichan-404 img { max-width: 100%; height: auto; }
-		.nichan-404 > p:first-of-type { font-size: 1.4em; font-weight: bold; }
-		.nichan-404-boards { list-style: none; padding: 0; line-height: 1.8; }
-	</style>';
 
-echo Element('page.html', array(
-	'config' => $config,
-	'title' => 'Сторінку не знайдено',
-	'subtitle' => false,
-	'body' => $body,
-	'boardlist' => createBoardlist(false),
-	'nojavascript' => true,
+$front = nichan_front_settings();
+$eligible = array_filter(nichan_boards_for(false), static function ($b) use ($front) {
+	return !in_array($b['uri'], $front['exclude'], true);
+});
+// A changed board, deletion or new word filter invalidates the previous public preview immediately.
+$activity = array();
+foreach ($eligible as $b) $activity[$b['uri']] = nichan_board_activity_revision($b['uri']);
+$revision = hash('sha256', serialize(array($activity, $front['words'], $config['root'], $config['locale'])));
+$feed = nichan_stats_cached('404-feed', 60, static function () use ($eligible) {
+	global $board;
+	$posts = recent_feed_posts($eligible, 5);
+	$by_board = array();
+	foreach ($posts as $i => $post) $by_board[$post['board']][] = $i;
+	foreach ($by_board as $uri => $indices) {
+		if (!openBoard($uri)) {
+			foreach ($indices as $i) unset($posts[$i]);
+			continue;
+		}
+		foreach ($indices as $i) {
+			recent_set_feed_links($posts[$i]);
+			unset($posts[$i]['body'], $posts[$i]['body_nomarkup'], $posts[$i]['files'], $posts[$i]['classic_snippet']);
+		}
+	}
+	if ($by_board) {
+		$board = false;
+		loadConfig();
+		nichan_apply_site_settings();
+	}
+	return array('posts' => array_values($posts));
+}, false, $revision);
+
+echo Element('404.html', array(
+	'config' => $config, 'portal_section' => 'not-found',
+	'title' => nichan_t('404 - Nothing found'),
+	'picture' => $pictures ? $config['root'] . 'images/404/' . rawurlencode($pictures[array_rand($pictures)]) : '',
+	'recent_posts' => $feed['posts'],
 ));

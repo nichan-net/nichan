@@ -1,5 +1,9 @@
 {
   "messages": {
+    "404 - Nothing found": "404 - Nothing found",
+    "Use %s, or write something of your own.": "Use %s, or write something of your own.",
+    "the search page": "the search page",
+    "Newest posts": "Newest posts",
     "No such API method.": "No such API method.",
     "Use GET.": "Use GET.",
     "Use POST.": "Use POST.",
@@ -164,6 +168,7 @@
     "omitted.": "omitted.",
     "Click Reply to view.": "Click Reply to view.",
     "Thread No.": "Thread No.",
+    "Thread No. %d": "Thread No. %d",
     "Popular threads": "Popular threads",
     "No posts yet.": "No posts yet.",
     "No threads yet.": "No threads yet.",

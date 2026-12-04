@@ -1,0 +1,12 @@
+{% macro feed_row(item, thread) %}
+	{% set timestamp = thread ? item.bump : item.time %}
+	{% set subject = thread ? item.subject : item.thread_subject %}
+	<li>
+		<a class="portal-feed-row" href="{{ item.link|e }}">
+			<span><small>/{{ item.board|e }}/ · {% if thread %}{{ nichan_t('Bump')|e }} {% endif %}<time datetime="{{ timestamp|ldate('c') }}">{{ timestamp|ldate('d.m H:i') }}</time> · №{{ item.id }}{% if subject|length %} · {{ subject|e }}{% endif %}</small>
+				{% if item.snippet_html|length %}<span class="portal-excerpt">{{ item.snippet_html|raw }}</span>{% elseif not thread %}<span class="portal-excerpt"><em>{{ item.snippet|e }}</em></span>{% elseif not subject|length %}<span class="portal-excerpt"><em>{{ nichan_t('Thread No.')|e }}{{ item.id }}</em></span>{% endif %}
+			</span>
+			{% if item.thumbs %}<span class="portal-thumbs">{% for thumb in item.thumbs %}<img src="{{ thumb.url|e }}"{% if thumb.file_icon %} class="file-icon"{% endif %} loading="lazy" decoding="async" alt="">{% endfor %}</span>{% endif %}
+		</a>
+	</li>
+{% endmacro %}

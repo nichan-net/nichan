@@ -3,6 +3,9 @@
 	<p>Посилання на ці домени та їхні піддомени не викликають сповіщення «ПІДОЗРІЛИЙ ДОПИС». Якщо в дописі є ще й стороннє посилання, бот сповістить модераторів.</p>
 	<label for="link-alert-domains">Домени, по одному в рядку</label><br>
 	<textarea id="link-alert-domains" name="domains" rows="10" cols="40" style="max-width:100%" spellcheck="false" autocapitalize="none">{{ domains|e }}</textarea>
+	<p><label for="link-alert-filenames">Назви файлів у тексті, по одній у рядку</label><br>
+	<textarea id="link-alert-filenames" name="filenames" rows="5" cols="40" style="max-width:100%" spellcheck="false" autocapitalize="none" aria-describedby="link-alert-file-help">{{ filenames|e }}</textarea></p>
+	<p id="link-alert-file-help" class="unimportant">Вкажіть точну назву, наприклад <code>шок.gif</code>, або маску на кшталт <code>*.gif</code> чи <code>*.mp4</code>. Маски доступні для GIF, PNG, JPG, JPEG, WebP, AVIF, BMP, MP4, WebM, MP3, OGG, WAV і FLAC. Посилання на файли перевіряються за доменом.</p>
 	{% if validation_error %}<p role="alert">{{ validation_error|e }}</p>{% endif %}
 	<p class="unimportant">Порожній список вмикає сповіщення для всіх доменів.</p>
 	<button type="submit">Зберегти</button>

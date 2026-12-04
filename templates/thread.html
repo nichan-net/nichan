@@ -6,8 +6,11 @@
 
 	{# Title, description and picture for search engines and link previews (Telegram, Facebook, …).
 	   Addresses come from config.nichan_public_url: pages rebuilt from the terminal don't know the host. #}
-	{% set meta_subject = thread.subject ? thread.subject|nichan_plain(90) : thread.body_nomarkup|nichan_plain(90) %}
 	{% set meta_desc = thread.body_nomarkup|nichan_plain(200) %}
+	{% set meta_subject = thread.subject|nichan_plain(90) %}
+	{% if meta_subject is empty %}
+		{% set meta_subject = meta_desc is empty ? nichan_t('Thread No. %d')|format(thread.id) : thread.body_nomarkup|nichan_plain(90) %}
+	{% endif %}
 	{% set meta_url = config.nichan_public_url ~ (thread.link|split('#')|first) %}
 	{% set meta_thumb = thread.files.0.thumb|default('') %}
 	{% set meta_image = meta_thumb and meta_thumb != 'spoiler' and meta_thumb != 'file' and thread.files.0.file != 'deleted'

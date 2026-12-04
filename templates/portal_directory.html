@@ -1,0 +1,7 @@
+<section class="portal-directory">
+	<h2>{{ nichan_t('Boards')|e }}</h2>
+	<ul>{% for b in boards %}<li><a href="{{ config.root }}{{ b.uri|e }}/"><b>/{{ b.uri|e }}/</b> {{ b.title|e }}</a><span class="nichan-board-online unimportant" data-board="{{ b.uri|e }}"></span></li>{% endfor %}
+		<li><a href="{{ config.root }}all/"><b>/all/</b> {{ nichan_t('All boards')|e }}</a></li>
+	</ul>
+	<small class="nichan-online" style="display:none">{{ nichan_t('Online now:')|e }} <strong data-online="site"></strong></small>
+</section>

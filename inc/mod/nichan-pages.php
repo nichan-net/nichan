@@ -1422,15 +1422,21 @@ function mod_nichan_link_alerts() {
 		error($config['error']['noaccess']);
 
 	$domains = nichan_link_alert_domains();
+	$filenames = nichan_link_alert_filenames();
 	$message = '';
 	if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		if (!isset($_POST['domains']) || !is_string($_POST['domains']))
 			error($config['error']['bot']);
 		$domains = $_POST['domains'];
+		if (isset($_POST['filenames']) && !is_string($_POST['filenames']))
+			error($config['error']['bot']);
+		$filenames = $_POST['filenames'] ?? $filenames;
 		try {
 			$updated = nichan_link_alert_parse_domains($domains);
-			if ($updated !== nichan_link_alert_domains()) {
+			$updated_files = nichan_link_alert_parse_filenames($filenames);
+			if ($updated !== nichan_link_alert_domains() || $updated_files !== nichan_link_alert_filenames()) {
 				nichan_set_setting('link_alert_domains', $updated);
+				nichan_set_setting('link_alert_filenames', $updated_files);
 				modLog('Оновлено білий список посилань для сповіщень про підозрілі дописи.');
 			}
 			header('Location: ?/nichan-link-alerts', true, $config['redirect_http']);
@@ -1440,7 +1446,7 @@ function mod_nichan_link_alerts() {
 		}
 	}
 	mod_page('Білий список посилань', 'mod/nichan_link_alerts.html', array(
-		'domains' => $domains, 'validation_error' => $message,
+		'domains' => $domains, 'filenames' => $filenames, 'validation_error' => $message,
 		'token' => make_secure_link_token('nichan-link-alerts'),
 	));
 }

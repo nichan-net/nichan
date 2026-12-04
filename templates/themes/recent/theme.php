@@ -1,5 +1,6 @@
 <?php
 	require 'info.php';
+	require_once __DIR__ . '/../../../inc/nichan-front-feed.php';
 	
 	function recentposts_build($action, $settings, $board) {
 		// Possible values for $action:
@@ -13,79 +14,6 @@
 		$b->build($action, $settings);
 	}
 
-	// Keep inline formatting in the linked preview. Only emit our own tags and
-	// escape text after parsing so literal user markup remains visible as text.
-	function recent_snippet_html($body, $limit = 240) {
-		$remaining = $limit;
-		$truncated = false;
-		$text = function ($value) use (&$remaining, &$truncated) {
-			$length = mb_strlen($value, 'UTF-8');
-			if ($length > $remaining) {
-				$value = mb_substr($value, 0, $remaining, 'UTF-8') . '…';
-				$truncated = true;
-			}
-			$remaining -= min($length, $remaining);
-			return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-		};
-		if (strpos($body, '<') === false)
-			return $text(html_entity_decode($body, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-
-		$doc = new DOMDocument();
-		if (!$doc->loadHTML('<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><body>' . $body . '</body>',
-			LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING))
-			return '';
-		$render = function ($node) use (&$render, &$truncated, $text) {
-			if ($node instanceof DOMText)
-				return $text($node->data);
-			if (!($node instanceof DOMElement) || in_array($node->tagName, array('script', 'style', 'template'), true))
-				return '';
-			if ($node->tagName === 'br')
-				return $text(' ');
-			if ($node->tagName === 'math' && $node->hasAttribute('aria-label'))
-				return $text($node->getAttribute('aria-label'));
-
-			$html = '';
-			foreach ($node->childNodes as $child) {
-				$html .= $render($child);
-				if ($truncated) break;
-			}
-			if ($html === '') return '';
-			if (in_array($node->tagName, array('b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'code', 'sub', 'sup'), true))
-				return '<' . $node->tagName . '>' . $html . '</' . $node->tagName . '>';
-			if ($node->tagName === 'span') {
-				$classes = array_intersect(array('spoiler', 'heading', 'quote'), preg_split('/\s+/', $node->getAttribute('class')));
-				if ($classes)
-					return '<span class="' . implode(' ', $classes) . '">' . $html . '</span>';
-			}
-			return $html;
-		};
-		return $render($doc->getElementsByTagName('body')->item(0));
-	}
-
-	function recent_is_image_thumb($thumb) {
-		return is_string($thumb) && preg_match('/^[a-z0-9_-][a-z0-9_.-]*\.(?:jpe?g|gif|png|webp|avif)$/iD', $thumb);
-	}
-
-	// Called with the attachment's board open, so its thumbnail directory and file icons apply.
-	function recent_attachment_thumbs($files) {
-		global $config;
-		$thumbs = array();
-		$attachments = json_decode((string)$files, true);
-		if (!is_array($attachments)) return $thumbs;
-		foreach ($attachments as $attachment) {
-			if (empty($attachment['file']) || $attachment['file'] === 'deleted') continue;
-			$thumb = $attachment['thumb'] ?? '';
-			if ($thumb === 'deleted') continue;
-			if ($thumb === 'spoiler') {
-				$thumbs[] = array('url' => $config['root'] . $config['spoiler_image']);
-			} elseif (recent_is_image_thumb($thumb)) {
-				$thumbs[] = array('url' => nichan_media_url($config['uri_thumb'], $thumb));
-			} else {
-				$thumbs[] = array('url' => nichan_file_icon($attachment['file'], $config)['url'], 'file_icon' => true);
-			}
-		}
-		return $thumbs;
-	}
 	// Wrap functions in a class so they don't interfere with normal Tinyboard operations
 	
 	class RecentPosts {
@@ -174,38 +102,11 @@
 			
 			$front = nichan_front_settings();
 			$settings['limit_posts'] = $front['posts'];
-			$recent_posts = Array();
 			$boards = array_filter(listBoards(), function ($b) {
 				return !in_array($b['uri'], $this->excluded, true);
 			});
 			
-			$query = '';
-			foreach ($boards as $_board) {
-				$query .= sprintf("(SELECT p.id, p.thread, p.time, p.body, p.body_nomarkup, p.files, p.subject,
-					CASE WHEN p.thread IS NULL THEN p.subject ELSE op.subject END AS thread_subject,
-					CASE WHEN p.thread IS NULL THEN p.slug ELSE op.slug END AS thread_slug, '%s' AS board
-					FROM ``posts_%s`` p LEFT JOIN ``posts_%s`` op ON op.id = p.thread
-					ORDER BY p.time DESC, p.id DESC LIMIT %d) UNION ALL ",
-					$_board['uri'], $_board['uri'], $_board['uri'], (int)$settings['limit_posts'] * 2 + 5);
-			}
-			$query = preg_replace('/UNION ALL $/', 'ORDER BY `time` DESC, `id` DESC, `board` LIMIT ' . ((int)$settings['limit_posts'] * 2 + 5), $query);
-			if ($boards)
-				$query = query($query) or error(db_error());
-			
-			while ($boards && ($post = $query->fetch(PDO::FETCH_ASSOC))) {
-				if (count($recent_posts) >= (int)$settings['limit_posts'])
-					break;
-				if (nichan_front_blocked($post['subject'] . "\n" . $post['body_nomarkup']))
-					continue;
-				if (nichan_front_blocked($post['thread_subject']))
-					$post['thread_subject'] = '';
-				if ($post['body'] != "") {
-					$post['snippet_html'] = recent_snippet_html($post['body']);
-					$post['classic_snippet'] = recent_snippet_html($post['body'], 80);
-				} else
-					$post['snippet'] = _("(no comment)");
-				$recent_posts[] = $post;
-			}
+			$recent_posts = recent_feed_posts($boards, $front['posts']);
 			// The OP's stored bump honours sage, moderator actions and each board's bump limit.
 			$threads = array();
 			$limit = (int)$settings['limit_posts'];
@@ -234,11 +135,7 @@
 				openBoard($uri);
 				$prefix = $config['root'] . $board['dir'] . $config['dir']['res'];
 				foreach ($posts_by_board[$uri] ?? array() as $i) {
-					$post = $recent_posts[$i];
-					$recent_posts[$i]['board_name'] = $board['name'];
-					$thread = array('id' => $post['thread'] ?: $post['id'], 'slug' => (string)$post['thread_slug']);
-					$recent_posts[$i]['link'] = $prefix . link_for($thread) . '#' . $post['id'];
-					$recent_posts[$i]['thumbs'] = recent_attachment_thumbs($recent_posts[$i]['files']);
+					recent_set_feed_links($recent_posts[$i]);
 				}
 				foreach ($threads_by_board[$uri] ?? array() as $i) {
 					$threads[$i]['link'] = $prefix . link_for($threads[$i]);
