@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="uk" class="portal-root">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex">
+	<title>{{ status }} - Внутрішня помилка серверу</title>
+	<link rel="stylesheet" href="/stylesheets/footer.css">
+	<link rel="stylesheet" href="/stylesheets/style.css">
+	<link rel="stylesheet" id="stylesheet" href="{{ config.uri_stylesheets|e }}{{ config.default_stylesheet.1|e }}">
+	<link rel="stylesheet" href="/stylesheets/nichan.css">
+	<link rel="stylesheet" href="/{{ config.font_awesome_css|e }}">
+	<link rel="stylesheet" href="/stylesheets/portal.css">
+	<style>
+		/* Keep the message readable even when only the HTML and image can be served. */
+		.nichan-server-error #portal-main { box-sizing:border-box; width:100%; margin:0 auto; text-align:center; padding:calc(var(--portal-mast-height, 48px) + 16px) 16px 12px; }
+		.nichan-server-error #portal-main img { display:block; width:auto; height:auto; max-width:100%; max-height:min(394px, 48vh); margin:0 auto; }
+		.nichan-server-error #portal-main h1 { margin:.5em 0 .25em; font-size:clamp(1.5rem, 5vw, 2.6rem); line-height:1.15; color:inherit; text-align:center; }
+		.nichan-server-error #portal-main p { margin:0; text-align:center; line-height:1.5; }
+		.nichan-server-error #portal-main p.error-caption { margin:.35em auto 0; font-size:clamp(1.0625rem, 4.4vw, 1.375rem); font-weight:700; line-height:1.2; }
+	</style>
+	<script>
+		window.nichan_lang = 'uk';
+		try {
+			document.documentElement.classList.toggle('nichan-header-pinned', localStorage.getItem('nichan_header_pinned') === '1');
+		} catch (e) {}
+	</script>
+	<script src="{{ config.url_javascript|e }}" defer></script>
+	<script src="/js/locale/uk.js" defer></script>
+	<script src="/site-status.js" defer></script>
+	<script src="/js/nichan.js" defer></script>
+</head>
+<body class="nichan-portal portal-board-nav nichan-server-error">
+	{% include 'board-menu.html' %}
+	<main id="portal-main">
+		<img src="/images/server-error.png" alt="" width="394" height="394">
+		<p class="error-caption">Я ЩОСЬ НАТИСНУЛА І ВСЕ ПРОПАЛО</p>
+		<h1>{{ status }} - Внутрішня помилка серверу</h1>
+		<p>Адміну вже написали, він біжить лагодити.{% if config.nichan_site.portal_links.telegram|default(false) %}<br>
+		Тим часом ти можеш почитати <a href="{{ config.nichan_site.portal_links.telegram|e }}" target="_blank" rel="noopener noreferrer"><u>наш телеграм</u></a>.{% endif %}</p>
+	</main>
+	{{ nichan_footer(config) }}
+</body>
+</html>

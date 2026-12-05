@@ -1,8 +1,17 @@
 Options -Indexes
 DirectoryIndex recent.html index.php index.html
+ErrorDocument 500 /static/errors/500.html
+ErrorDocument 502 /static/errors/502.html
+ErrorDocument 503 /static/errors/503.html
+ErrorDocument 504 /static/errors/504.html
+ErrorDocument 508 /static/errors/508.html
 AddDefaultCharset UTF-8
 
 RewriteEngine on
+
+# Serve the last public menu and footer even when PHP is unavailable.
+RewriteCond %{DOCUMENT_ROOT}/tmp/server-error-$1.html -f
+RewriteRule ^static/errors/(500|502|503|504|508)\.html$ tmp/server-error-$1.html [END]
 
 # Only an existing, content-addressed copy of public JS/CSS receives immutable caching.
 # END permits this internal read while keeping direct requests to tmp/ forbidden.
@@ -104,6 +113,13 @@ RewriteRule ^(.*)$ 404.php [L]
 		Header set Cache-Control "public, max-age=0, s-maxage=86400"
 		Header set Cache-Control "no-store" env=NICHAN_NO_STORE
 		Header unset Expires env=NICHAN_NO_STORE
+	</IfModule>
+</FilesMatch>
+<FilesMatch "^server-error-(500|502|503|504|508)\.html$">
+	<IfModule mod_headers.c>
+		Header unset Cache-Control
+		Header always set Cache-Control "no-store"
+		Header always set Cloudflare-CDN-Cache-Control "no-store"
 	</IfModule>
 </FilesMatch>
 # Validators of the static files, so the app (and browsers) ask "changed?" and get 304: ETag besides Last-Modified

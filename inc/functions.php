@@ -14,6 +14,7 @@ define('TINYBOARD', null);
 
 $microtime_start = microtime(true);
 
+require_once __DIR__ . '/nichan-errors.php';
 require_once 'inc/display.php';
 require_once 'inc/template.php';
 require_once 'inc/database.php';
@@ -36,7 +37,6 @@ require_once 'inc/nichan-captcha.php';
 require_once 'inc/nichan-filebans.php';
 require_once 'inc/nichan-antispam.php';
 require_once 'inc/nichan-metadata.php';
-require_once 'inc/nichan-errors.php';
 require_once 'inc/nichan-video.php';
 require_once 'inc/nichan-news.php';
 require_once 'inc/nichan-cloudflare.php';
@@ -56,7 +56,6 @@ if (!extension_loaded('gettext')) {
 // the user is not currently logged in as a moderator
 $mod = false;
 
-register_shutdown_function('fatal_error_handler');
 mb_internal_encoding('UTF-8');
 loadConfig();
 nichan_schema_check();
@@ -398,21 +397,6 @@ function basic_error_function_because_the_other_isnt_loaded_yet($message, $prior
 		'<p class="c">This alternative error page is being displayed because the other couldn\'t be found or hasn\'t loaded yet.</p></body></html>');
 }
 
-function fatal_error_handler() { 
-	if ($error = error_get_last()) {
-		if ($error['type'] == E_ERROR) {
-			// told to the admins; visitors don't get the file paths
-			if (function_exists('nichan_error_report'))
-				nichan_error_report('Crash', $error['message'], $error['file'] . ':' . $error['line']);
-			if (function_exists('error')) {
-				error('Внутрішня помилка сайту. Адмінів уже повідомлено.', LOG_ERR);
-			} else {
-				basic_error_function_because_the_other_isnt_loaded_yet('Caught fatal error: ' . $error['message'] . ' in ' . $error['file'] . ' on line ' . $error['line'], LOG_ERR);
-			}
-		}
-	}
-}
-
 function _syslog($priority, $message) {
 	if (isset($_SERVER['REMOTE_ADDR'], $_SERVER['REQUEST_METHOD'], $_SERVER['REQUEST_URI'])) {
 		// CGI
@@ -424,6 +408,9 @@ function _syslog($priority, $message) {
 
 function verbose_error_handler($errno, $errstr, $errfile, $errline) {
 	global $config;
+
+	if ($errno === E_USER_ERROR || $errno === E_RECOVERABLE_ERROR)
+		return false;
 
 	// Suppressed by the @ operator: error_reporting() is 0 on PHP 7 and excludes this level on PHP 8.
 	if (!(error_reporting() & $errno))
@@ -472,6 +459,15 @@ function rebuildThemes($action, $boardname = false) {
 	// Save the global variables
 	$_config = $config;
 	$_board = $board;
+
+	// Site navigation can change on either action. Always snapshot it in the site's own locale.
+	if ($action === 'all' || $action === 'boards') {
+		if ($board) {
+			$board = false;
+			loadConfig();
+		}
+		nichan_write_site_assets();
+	}
 
 	// List themes
 	if ($themes = Cache::get("themes")) {

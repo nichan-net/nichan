@@ -81,6 +81,10 @@ function error($message, $priority = true, $debug_stuff = false) {
 	// the site's own failures go to the admins' Telegram chat (inc/nichan-errors.php)
 	if (function_exists('nichan_error_from_error'))
 		nichan_error_from_error($message, $debug_stuff);
+	if (PHP_SAPI !== 'cli' && isset($db_error[2]) && $message === $db_error[2]) {
+		nichan_server_error_response();
+		exit;
+	}
 	// the app API (api.php): its own JSON with an HTTP status
 	if (defined('NICHAN_API') && function_exists('nichan_api_error'))
 		nichan_api_error($message);

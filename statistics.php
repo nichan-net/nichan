@@ -1,6 +1,5 @@
 <?php
-// Site statistics: the board speed table (same as on the front page) and posts per day for the last
-// 31 days as stacked columns, one colour per public board. Drawn by the page itself, no external scripts.
+// Board speed and daily/hourly activity over the last 7 or 31 calendar days.
 $stats = null;
 if (isset($_GET['json'])) {
 	require_once __DIR__ . '/inc/nichan-stats.php';
@@ -25,7 +24,8 @@ if (isset($_GET['json'])) {
 }
 
 header('Cache-Control: no-cache');
-$selected =isset($_GET['board']) && is_string($_GET['board']) && isset($stats['boards'][$_GET['board']]) ? $_GET['board'] : false;
+$selected = isset($_GET['board']) && is_string($_GET['board']) && isset($stats['boards'][$_GET['board']]) ? $_GET['board'] : false;
+$period = ($_GET['days'] ?? '') === '31' ? 31 : 7;
 
 // Colour follows the board (fixed order of the public boards), never its rank or visibility.
 // Validated categorical palette (dark surface); boards past the 8th share a neutral grey.
@@ -38,13 +38,13 @@ foreach ($stats['boards'] as $uri => $b) {
 		'title' => $b['title'],
 		'color' => isset($palette[$i]) ? $palette[$i] : '#8a8a8a',
 		'daily' => array_values($b['daily']),
-		'total' => array_sum($b['daily']),
+		'hourly' => $stats['hourly'][$uri],
 	);
 	$i++;
 }
-$days = array_map(function ($d) { return date('d.m', strtotime($d)); }, $stats['days']);
-$first_day = date('d.m.Y', strtotime(reset($stats['days'])));
-$last_day = date('d.m.Y', strtotime(end($stats['days'])));
+$days = array_map(function ($d) { return date('d.m.Y', strtotime($d)); }, $stats['days']);
+$timezone = date_default_timezone_get();
+$zone_label = in_array($timezone, array('Europe/Kiev', 'Europe/Kyiv'), true) ? 'київський час' : $timezone;
 $totals = nichan_site_totals(nichan_front_excluded());
 
 ob_start();
@@ -57,17 +57,21 @@ ob_start();
 	table.nichan-speed td:not(:first-child), table.nichan-daily td { text-align: center; }
 	table.nichan-speed tfoot td { font-weight: bold; border-top-width: 2px; }
 	.nichan-table-scroll { overflow-x: auto; }
-	#nichan-chart { position: relative; }
-	#nichan-chart svg { width: 100%; height: auto; display: block; }
-	#nichan-chart .grid { stroke: currentColor; stroke-opacity: .12; }
-	#nichan-chart .baseline { stroke: currentColor; stroke-opacity: .4; }
-	#nichan-chart .axis { fill: currentColor; fill-opacity: .7; font: 11px sans-serif; }
-	#nichan-chart .col-hit { fill: transparent; }
-	#nichan-chart .col.active .col-hit { fill: currentColor; fill-opacity: .06; }
-	#nichan-tip { position: absolute; pointer-events: none; display: none; min-width: 150px; padding: 6px 9px; font-size: 12px;
+	.nichan-chart { position: relative; }
+	.nichan-chart svg { width: 100%; height: auto; display: block; }
+	.nichan-chart .grid { stroke: currentColor; stroke-opacity: .12; }
+	.nichan-chart .baseline { stroke: currentColor; stroke-opacity: .4; }
+	.nichan-chart .axis { fill: currentColor; fill-opacity: .8; font: 11px sans-serif; }
+	.nichan-chart .col-hit { fill: transparent; }
+	.nichan-chart .col.active .col-hit { fill: currentColor; fill-opacity: .09; }
+	.nichan-tip { position: absolute; pointer-events: none; display: none; min-width: 120px; padding: 6px 9px; font-size: 12px;
 		background: rgba(20, 20, 20, .95); color: #eee; border: 1px solid rgba(128, 128, 128, .6); border-radius: 4px; z-index: 5; }
-	#nichan-tip .row { display: flex; justify-content: space-between; gap: 14px; }
-	#nichan-tip i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+	.nichan-tip .row { display: flex; justify-content: space-between; gap: 14px; }
+	.nichan-tip i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+	.nichan-stats-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:1em; }
+	.nichan-period { display:inline-flex; gap:2px; white-space:nowrap; }
+	.nichan-period a { padding:.3em .65em; border:1px solid transparent; border-radius:3px; }
+	.nichan-period a[aria-current="true"] { border-color:currentColor; color:inherit; font-weight:bold; text-decoration:none; }
 	.nichan-legend { display: flex; flex-wrap: wrap; gap: 6px 8px; justify-content: center; margin: 10px 0 4px; padding: 0; list-style: none; }
 	.nichan-legend button { font: inherit; cursor: pointer; background: transparent; color: inherit; border: 1px solid rgba(128, 128, 128, .5);
 		border-radius: 14px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 6px; }
@@ -75,24 +79,46 @@ ob_start();
 	.nichan-legend button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
 	.nichan-legend button[aria-pressed="false"] i { background: transparent !important; outline: 1px solid currentColor; }
 	.nichan-legend-actions { text-align: center; font-size: 90%; }
-	.nichan-legend-actions a { cursor: pointer; }
+	.nichan-legend-actions button { font:inherit; color:inherit; background:transparent; border:0; padding:.2em; text-decoration:underline; cursor:pointer; }
+	.nichan-stats-updated { text-align:center; }
+	.nichan-stats-updated [role="status"] { display:block; }
 	@media (max-width: 600px) {
 		table.nichan-speed { font-size: 90%; }
 		table.nichan-speed td, table.nichan-speed th { padding: 2px 4px; }
 	}
 </style>
 <div class="nichan-stats">
-	<p>Усього повідомлень: <strong><?= number_format($totals['total_posts']) ?></strong> · Унікальних дописувачів: <?= number_format($totals['unique_posters']) ?> · Активного контенту: <?= format_bytes($totals['active_content']) ?></p>
+	<div class="nichan-stats-summary">
+		<p>Усього повідомлень: <strong><?= number_format($totals['total_posts']) ?></strong> · Унікальних дописувачів: <?= number_format($totals['unique_posters']) ?> · Активного контенту: <?= format_bytes($totals['active_content']) ?></p>
+		<nav class="nichan-period" aria-label="Період графіків">
+			<?php foreach (array(7 => '7 днів', 31 => '31 день') as $length => $label): ?>
+			<a href="?<?= htmlspecialchars(http_build_query($selected ? array('board' => $selected, 'days' => $length) : array('days' => $length))) ?>" data-days="<?= $length ?>"<?= $period === $length ? ' aria-current="true"' : '' ?>><?= $label ?></a>
+			<?php endforeach; ?>
+		</nav>
+	</div>
 	<p class="nichan-online" style="display:none">Зараз на сайті: <strong data-online="site"></strong>. За останні 24 години: <strong data-online="site24"></strong></p>
 
-	<h2>Графік кількості нових дописів</h2>
-	<div id="nichan-chart" role="img" aria-label="Повідомлень за день за останні 31 день по дошках">
+	<h2>Кількість дописів</h2>
+	<div id="nichan-chart" class="nichan-chart" role="group" aria-label="Дописів за день">
 		<noscript><p>Графік потребує JavaScript; ті самі числа є в таблиці нижче.</p></noscript>
-		<div id="nichan-tip"></div>
+		<div class="nichan-tip"></div>
+	</div>
+	<h2>Активні години</h2>
+	<div id="nichan-hours" class="nichan-chart" role="group" aria-label="Дописів за годинами доби (<?= htmlspecialchars($zone_label) ?>)">
+		<div class="nichan-tip"></div>
+		<noscript>
+			<dl><?php for ($h = 0; $h < 24; $h++): ?>
+				<dt><?= sprintf('%02d:00–%02d:59', $h, $h) ?></dt>
+				<dd><?= $selected ? $stats['hourly'][$selected][$period][$h] : array_sum(array_column(array_column($stats['hourly'], $period), $h)) ?></dd>
+			<?php endfor; ?></dl>
+		</noscript>
 	</div>
 	<ul class="nichan-legend" id="nichan-legend"></ul>
-	<p class="nichan-legend-actions"><a id="nichan-all">показати всі</a> · <a id="nichan-none">сховати всі</a></p>
-	<p class="unimportant">Дані з <?= $first_day ?> по <?= $last_day ?>. Останнє оновлення о <?= date('H:i', $stats['generated']) ?>.</p>
+	<p class="nichan-legend-actions"><button type="button" id="nichan-all">показати всі</button> · <button type="button" id="nichan-none">сховати всі</button></p>
+	<p class="nichan-stats-updated unimportant">
+		Останнє оновлення — <time datetime="<?= date('c', $stats['generated']) ?>"><?= date('d.m.Y H:i', $stats['generated']) ?></time> (<?= htmlspecialchars($zone_label) ?>).
+		<span id="nichan-hours-note" role="status"></span>
+	</p>
 
 	<h2>Швидкість зараз</h2>
 	<div class="nichan-table-scroll"><?= nichan_stats_speed_table($stats) ?></div>
@@ -102,7 +128,7 @@ ob_start();
 		<table class="nichan-daily">
 			<tr><th>День</th><?php foreach ($series as $s): ?><th>/<?= htmlspecialchars($s['uri']) ?>/</th><?php endforeach; ?><th>Усього</th></tr>
 			<?php foreach (array_reverse(array_keys($days)) as $d): ?>
-			<tr><td><?= $days[$d] ?></td><?php $sum = 0; foreach ($series as $s): $sum += $s['daily'][$d]; ?><td><?= $s['daily'][$d] ?></td><?php endforeach; ?><td><b><?= $sum ?></b></td></tr>
+			<tr data-day="<?= $d ?>"<?= $d < count($days) - $period ? ' hidden' : '' ?>><td><?= substr($days[$d], 0, 5) ?></td><?php $sum = 0; foreach ($series as $s): $sum += $s['daily'][$d]; ?><td><?= $s['daily'][$d] ?></td><?php endforeach; ?><td><b><?= $sum ?></b></td></tr>
 			<?php endforeach; ?>
 		</table>
 		</div>
@@ -110,16 +136,18 @@ ob_start();
 </div>
 <script>
 (function () {
-	var series = <?= json_encode($series, JSON_UNESCAPED_UNICODE) ?>;
+	var series = <?= json_encode($series, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
 	var days = <?= json_encode($days) ?>;
-	var selected = <?= json_encode($selected) ?>;
+	var period = <?= $period ?>;
+	var selected = <?= json_encode($selected, JSON_HEX_TAG) ?>;
 	var on = {};
 	series.forEach(function (s) { on[s.uri] = !selected || s.uri === selected; });
 
-	var box = document.getElementById('nichan-chart'), tip = document.getElementById('nichan-tip');
+	var dayChart = document.getElementById('nichan-chart'), hourChart = document.getElementById('nichan-hours');
 	var legend = document.getElementById('nichan-legend');
 	var NS = 'http://www.w3.org/2000/svg';
-	var W = 900, H = 300, L = 40, R = 8, T = 12, B = 28;
+	var hours = [];
+	for (var h = 0; h < 24; h++) hours.push(('0' + h).slice(-2));
 
 	function el(name, attrs, parent) {
 		var e = document.createElementNS(NS, name);
@@ -134,15 +162,20 @@ ob_start();
 		return step * 10;
 	}
 
-	function draw() {
-		hide();
+	function drawChart(box, labels, visible, hourly) {
+		var tip = box.querySelector('.nichan-tip');
+		tip.style.display = 'none';
 		var old = box.querySelector('svg');
 		if (old) box.removeChild(old);
-		var visible = series.filter(function (s) { return on[s.uri]; });
-		var totals = days.map(function (_, d) { return visible.reduce(function (a, s) { return a + s.daily[d]; }, 0); });
+		function value(s, index) {
+			return hourly ? s.hourly[period][index] : s.daily[days.length - period + index];
+		}
+		var totals = labels.map(function (_, index) { return visible.reduce(function (a, s) { return a + value(s, index); }, 0); });
 		var max = Math.max.apply(null, totals.concat([1]));
-		var step = niceStep(max), top = Math.max(step, Math.ceil(max / step) * step);
-		var pw = W - L - R, ph = H - T - B, slot = pw / days.length, bw = Math.min(18, Math.max(3, slot - 3));
+		var step = Math.max(1, Math.ceil(niceStep(max))), top = Math.ceil(max / step) * step;
+		var W = Math.max(240, box.clientWidth), H = hourly ? 150 : Math.min(260, Math.max(180, W * .3));
+		var L = 14 + String(top).length * 7, R = 10, T = 12, B = 24;
+		var pw = W - L - R, ph = H - T - B, slot = pw / labels.length;
 		var svg = el('svg', {viewBox: '0 0 ' + W + ' ' + H});
 		box.insertBefore(svg, tip);
 
@@ -152,62 +185,93 @@ ob_start();
 			el('text', {'class': 'axis', x: L - 6, y: gy + 4, 'text-anchor': 'end'}, svg).textContent = v;
 		}
 
-		days.forEach(function (day, d) {
-			var g = el('g', {'class': 'col'}, svg);
-			var x = L + d * slot + (slot - bw) / 2, base = T + ph;
-			el('rect', {'class': 'col-hit', x: L + d * slot, y: T, width: slot, height: ph}, g);
-			var segs = visible.filter(function (s) { return s.daily[d] > 0; });
-			segs.forEach(function (s, i) {
-				var h = s.daily[d] / top * ph;
-				var last = i === segs.length - 1;
-				// 1px surface gap between stacked segments; only the top segment gets rounded corners.
-				var gh = Math.max(1, h - (last ? 0 : 1));
-				var y = base - h;
-				if (last && gh > 3) {
-					var r = Math.min(3, bw / 2);
-					el('path', {fill: s.color, d: 'M' + x + ' ' + (y + gh) + 'V' + (y + r) + 'Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y +
-						'H' + (x + bw - r) + 'Q' + (x + bw) + ' ' + y + ' ' + (x + bw) + ' ' + (y + r) + 'V' + (y + gh) + 'Z'}, g);
-				} else {
-					el('rect', {fill: s.color, x: x, y: y, width: bw, height: gh}, g);
-				}
-				base -= h;
+		labels.forEach(function (label, d) {
+			var title = hourly ? label + ':00–' + label + ':59' : label;
+			var g = el('g', {'class': 'col', tabindex: d === 0 ? 0 : -1, role: 'img',
+				'aria-label': title + ' · дописів: ' + totals[d]}, svg);
+			var x = L + d * slot;
+			el('rect', {'class': 'col-hit', x: x, y: T, width: slot, height: ph}, g);
+			var segs = visible.filter(function (s) { return value(s, d) > 0; });
+			var barX = Math.round(x);
+			var barWidth = Math.round(L + (d + 1) * slot) - barX - 1;
+			var bottom = T + ph;
+			segs.forEach(function (s) {
+				var height = value(s, d) / top * ph;
+				bottom -= height;
+				el('rect', {fill: s.color, x: barX, y: bottom, width: barWidth, height: height}, g);
 			});
-			if (d % 5 === 0 || d === days.length - 1)
-				el('text', {'class': 'axis', x: x + bw / 2, y: H - 9, 'text-anchor': 'middle'}, svg).textContent = day;
+			var tick = hourly ? (W < 600 ? 3 : 2) : (period === 7 ? 1 : 5);
+			if (d % tick === 0)
+				el('text', {'class': 'axis', x: x + slot / 2, y: H - 7, 'text-anchor': 'middle'}, svg).textContent = hourly ? label : label.slice(0, 5);
 
-			g.addEventListener('mouseenter', function () { show(d, g); });
+			function show() {
+				hide();
+				g.classList.add('active');
+				tip.textContent = '';
+				var heading = document.createElement('b');
+				heading.textContent = title + ' · дописів: ' + totals[d];
+				tip.appendChild(heading);
+				segs.forEach(function (s) {
+					var row = document.createElement('div'), board = document.createElement('span'), swatch = document.createElement('i');
+					row.className = 'row';
+					swatch.style.background = s.color;
+					board.appendChild(swatch);
+					board.appendChild(document.createTextNode('/' + s.uri + '/'));
+					row.appendChild(board);
+					row.appendChild(document.createTextNode(value(s, d)));
+					tip.appendChild(row);
+				});
+				tip.style.display = 'block';
+				tip.style.left = Math.max(0, Math.min(box.clientWidth - tip.offsetWidth, L + (d + .5) * slot - tip.offsetWidth / 2)) + 'px';
+				tip.style.top = '0';
+			}
+			g.addEventListener('mouseenter', show);
 			g.addEventListener('mouseleave', hide);
-			g.addEventListener('click', function () { show(d, g); });
+			g.addEventListener('click', show);
+			g.addEventListener('focus', show);
+			g.addEventListener('blur', hide);
+			g.addEventListener('keydown', function (e) {
+				if (e.key === 'Escape') hide();
+				if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+				e.preventDefault();
+				var next = Math.max(0, Math.min(labels.length - 1, d + (e.key === 'ArrowLeft' ? -1 : 1)));
+				var cols = svg.querySelectorAll('.col');
+				g.setAttribute('tabindex', -1);
+				cols[next].setAttribute('tabindex', 0);
+				cols[next].focus();
+			});
 		});
 		el('line', {'class': 'baseline', x1: L, x2: W - R, y1: T + ph, y2: T + ph}, svg);
+		return totals;
+
+		function hide() {
+			tip.style.display = 'none';
+			var active = svg.querySelector('.col.active');
+			if (active) active.classList.remove('active');
+		}
 	}
 
-	function show(d, g) {
-		hide();
-		g.classList.add('active');
-		var rows = series.filter(function (s) { return on[s.uri] && s.daily[d] > 0; });
-		var sum = rows.reduce(function (a, s) { return a + s.daily[d]; }, 0);
-		tip.innerHTML = '<b>' + days[d] + '</b> — ' + sum + (rows.length ? '' : '<br><span style="opacity:.7">немає дописів</span>') +
-			rows.map(function (s) {
-				return '<div class="row"><span><i style="background:' + s.color + '"></i>/' + s.uri + '/</span><span>' + s.daily[d] + '</span></div>';
-			}).join('');
-		tip.style.display = 'block';
-		// k: screen px per CSS px of the box (not 1 when «Розмір тексту» zooms the page)
-		var r = g.getBoundingClientRect(), b = box.getBoundingClientRect(), k = b.width / box.offsetWidth || 1;
-		var left = (r.left - b.left + r.width / 2) / k - tip.offsetWidth / 2;
-		tip.style.left = Math.max(0, Math.min(box.offsetWidth - tip.offsetWidth, left)) + 'px';
-		tip.style.top = '0px';
-	}
-	function hide() {
-		tip.style.display = 'none';
-		Array.prototype.forEach.call(box.querySelectorAll('.col.active'), function (c) { c.classList.remove('active'); });
+	function draw() {
+		var visible = series.filter(function (s) { return on[s.uri]; });
+		drawChart(dayChart, days.slice(-period), visible, false);
+		var counts = drawChart(hourChart, hours, visible, true);
+		var peak = Math.max.apply(null, counts), note = '';
+		if (!visible.length) note = 'Вибери хоча б одну дошку.';
+		else if (!peak) note = 'За цей період на вибраних дошках немає дописів.';
+		else {
+			var busiest = hours.filter(function (_, index) { return counts[index] === peak; });
+			if (busiest.length <= 3)
+				note = 'Пік активності — ' + busiest.map(function (h) { return h + ':00–' + h + ':59'; }).join(', ') +
+					' · ' + (busiest.length > 1 ? 'дописів у кожну годину: ' : 'дописів: ') + peak + '.';
+		}
+		document.getElementById('nichan-hours-note').textContent = note;
 	}
 
 	series.forEach(function (s) {
 		var li = document.createElement('li'), btn = document.createElement('button');
 		btn.type = 'button';
 		btn.innerHTML = '<i style="background:' + s.color + '"></i>/' + s.uri + '/ – ' + s.title.replace(/</g, '&lt;') +
-			' <span class="unimportant">(' + s.total + ')</span>';
+			' <span class="unimportant"></span>';
 		btn.setAttribute('aria-pressed', on[s.uri] ? 'true' : 'false');
 		btn.addEventListener('click', function () {
 			on[s.uri] = !on[s.uri];
@@ -224,7 +288,39 @@ ob_start();
 	}
 	document.getElementById('nichan-all').addEventListener('click', function () { setAll(true); });
 	document.getElementById('nichan-none').addEventListener('click', function () { setAll(false); });
-	draw();
+	var links = document.querySelectorAll('.nichan-period a');
+	function updatePeriod() {
+		Array.prototype.forEach.call(links, function (a) {
+			if (Number(a.dataset.days) === period) a.setAttribute('aria-current', 'true');
+			else a.removeAttribute('aria-current');
+		});
+		Array.prototype.forEach.call(legend.querySelectorAll('.unimportant'), function (span, i) {
+			var count = series[i].daily.slice(-period).reduce(function (a, b) { return a + b; }, 0);
+			span.textContent = '(' + count + ')';
+		});
+		Array.prototype.forEach.call(document.querySelectorAll('.nichan-daily tr[data-day]'), function (tr) {
+			tr.hidden = Number(tr.dataset.day) < days.length - period;
+		});
+		draw();
+	}
+	Array.prototype.forEach.call(links, function (a) {
+		a.addEventListener('click', function (e) {
+			if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+			e.preventDefault();
+			period = Number(a.dataset.days);
+			history.replaceState(null, '', a.href);
+			updatePeriod();
+		});
+	});
+	updatePeriod();
+	if (window.ResizeObserver) {
+		var chartWidth = dayChart.clientWidth;
+		new ResizeObserver(function () {
+			if (chartWidth === dayChart.clientWidth) return;
+			chartWidth = dayChart.clientWidth;
+			draw();
+		}).observe(dayChart);
+	}
 })();
 </script>
 <?php

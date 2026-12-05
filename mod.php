@@ -7,6 +7,8 @@
 header('Cache-Control: private, no-store');
 header('Cloudflare-CDN-Cache-Control: no-store');
 
+// Keep the panel's error page available even if the engine itself fails to load.
+require_once __DIR__ . '/inc/nichan-errors.php';
 require_once 'inc/functions.php';
 
 if ($config['debug'])

@@ -2000,12 +2000,13 @@ function mod_nichan_site() {
 			else nichan_set_setting($key, $value);
 			$changed = true;
 		}
-		nichan_write_site_assets();
 		if ($changed) {
+			nichan_apply_site_settings(true);
 			nichan_write_posting_status_files();
 			rebuildThemes('all');
 			modLog('Changed the site settings');
-		}
+		} else
+			nichan_write_site_assets();
 		header('Location: ?/nichan-site', true, $config['redirect_http']);
 		return;
 	}

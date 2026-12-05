@@ -127,7 +127,7 @@ function nichan_apply_site_settings($fresh = false) {
 	$config['nichan_public_url'] = $site['public_url'];
 }
 
-// Publish both assets from the current database settings. The player reads its footer without booting PHP's board engine.
+// Publish static assets while the database and board engine are available.
 function nichan_write_site_assets() {
 	global $config, $nichan_settings;
 	$root = dirname(__DIR__);
@@ -145,6 +145,12 @@ function nichan_write_site_assets() {
 			'manifest.webmanifest' => json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n",
 			'tmp/player-footer.html' => nichan_footer($config),
 		);
+		// Render the visitor's menu once, including when a moderator triggers the rebuild.
+		$error_page = Element('server-error.html', array(
+			'config' => $config, 'portal_section' => 'server-error', 'mod' => false, 'status' => 500
+		));
+		foreach (array(500, 502, 503, 504, 508) as $status)
+			$files["tmp/server-error-$status.html"] = nichan_server_error_html($error_page, $status);
 		foreach ($files as $path => $contents) {
 			$file = $root . '/' . $path;
 			if (is_file($file) && file_get_contents($file) === $contents)

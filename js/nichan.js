@@ -3503,6 +3503,11 @@
 	/* ================================================================ start */
 
 	ready(function () {
+		if (document.body.classList.contains('nichan-server-error')) {
+			applyNavHidden();
+			setupHeader();
+			return;
+		}
 		setupCaptcha();
 		// A reCAPTCHA answer is single-use: get a fresh one after every attempt to post.
 		if (window.jQuery) window.jQuery(document).ajaxComplete(function (e, xhr, opts) {

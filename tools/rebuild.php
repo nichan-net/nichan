@@ -48,7 +48,6 @@ if ($twig->getCache() && is_dir($twig->getCache()))
 
 if(!$options['quiet'])
 	echo "Regenerating theme files...\n";
-nichan_write_site_assets();
 rebuildThemes('all');
 
 if(!$options['quiet'])

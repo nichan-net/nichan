@@ -33,8 +33,8 @@ function nichan_stats_read_cache($file, $name, $revision = null) {
 	if (($revision !== null && ($data['revision'] ?? null) !== $revision) ||
 		(isset($data['expires']) && $data['expires'] <= time()))
 		return null;
-	if ($name === 'speed' && (!isset($data['boards'], $data['total'], $data['days']) ||
-		!is_array($data['boards']) || !is_array($data['total']) || !is_array($data['days'])))
+	if ($name === 'speed' && (!isset($data['boards'], $data['total'], $data['days'], $data['hourly']) ||
+		!is_array($data['boards']) || !is_array($data['total']) || !is_array($data['days']) || !is_array($data['hourly'])))
 		return null;
 	return $data;
 }
@@ -141,6 +141,7 @@ function nichan_stats_compute() {
 	$today = strtotime('today', $now);
 	$days = 31;
 	$from = strtotime('-' . ($days - 1) . ' days', $today);
+	$week_from = strtotime('-6 days', $today);
 
 	$empty_series = array();
 	for ($t = $from; $t <= $today; $t = strtotime('+1 day', $t))
@@ -149,6 +150,7 @@ function nichan_stats_compute() {
 	$result = array(
 		'boards' => array(),
 		'days' => array_keys($empty_series),
+		'hourly' => array(),
 		'total' => array('day_posts' => 0, 'day_posters' => 0, 'month_posters' => 0, 'daily' => $empty_series),
 	);
 
@@ -167,6 +169,7 @@ function nichan_stats_compute() {
 
 		// Bucketing in PHP keeps day boundaries right across DST changes.
 		$daily = $empty_series;
+		$hourly = array(7 => array_fill(0, 24, 0), 31 => array_fill(0, 24, 0));
 		$query = prepare(sprintf("SELECT `time` FROM ``posts_%s`` WHERE `time` >= :t", $uri));
 		$query->bindValue(':t', $from, PDO::PARAM_INT);
 		$query->execute() or error(db_error($query));
@@ -175,9 +178,14 @@ function nichan_stats_compute() {
 			if (isset($daily[$d])) {
 				$daily[$d]++;
 				$result['total']['daily'][$d]++;
+				$hour = (int)date('G', $time);
+				$hourly[31][$hour]++;
+				if ($time >= $week_from)
+					$hourly[7][$hour]++;
 			}
 		}
 
+		$result['hourly'][$uri] = $hourly;
 		$result['boards'][$uri] = array(
 			'title' => $title,
 			'day_posts' => (int)$day['posts'],

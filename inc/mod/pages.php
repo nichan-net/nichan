@@ -2414,7 +2414,6 @@ function mod_rebuild() {
 		
 		if (isset($_POST['rebuild_themes'])) {
 			$log[] = 'Regenerating theme files';
-			nichan_write_site_assets();
 			rebuildThemes('all');
 		}
 		

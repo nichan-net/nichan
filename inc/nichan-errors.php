@@ -8,7 +8,8 @@
  * No IP addresses or post texts are sent.
  */
 
-defined('TINYBOARD') or exit;
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__)
+	exit;
 
 function nichan_errors_file($name) {
 	return dirname(__DIR__) . '/tmp/' . $name;
@@ -65,12 +66,17 @@ function nichan_error_report($kind, $message, $where = '') {
 	flock($fp, LOCK_UN);
 	fclose($fp);
 
-	if (!$send || !function_exists('nichan_telegram_queue'))
+	// Telegram settings live in the database, which can itself be the cause of the crash.
+	if (!$send || !function_exists('nichan_telegram_queue') || empty($GLOBALS['pdo']))
 		return;
 	$text = "⚠️ Помилка на сайті ($kind)\n" . mb_substr($message, 0, 800) .
 		($where ? "\nДе: $where" : '') . "\nЗапит: $request" .
 		($skipped ? "\nЩе $skipped раз(и) за останню годину, поки не повідомлялося." : '');
-	nichan_telegram_queue('sendMessage', array('text' => $text));
+	try {
+		nichan_telegram_queue('sendMessage', array('text' => $text));
+	} catch (Throwable $e) {
+		error_log('Could not queue the error notification. See tmp/nichan-errors.log.');
+	}
 }
 
 // Called by error() (inc/display.php): reports only the site's own failures, not visitors' mistakes.
@@ -95,26 +101,71 @@ function nichan_error_caller() {
 	return '';
 }
 
-// crashes: fatal errors and uncaught exceptions
+function nichan_server_error_html($page, $status) {
+	return str_replace(array('<title>500 - ', '<h1>500 - '), array("<title>$status - ", "<h1>$status - "), $page);
+}
+
+// Render without the database, Twig or the rest of the engine, even during bootstrap.
+function nichan_server_error_response() {
+	$status = http_response_code();
+	if ($status < 500 || $status > 599)
+		$status = 500;
+
+	// Discard partial markup or a diagnostic still sitting in PHP's output buffer.
+	while (ob_get_level() && @ob_end_clean()) {}
+	$api = defined('NICHAN_API');
+	$json = $api || isset($_POST['json_response']);
+	if (!headers_sent()) {
+		header_remove('Location');
+		header_remove('Content-Length');
+		header_remove('Content-Disposition');
+		http_response_code($status);
+		header('Content-Type: ' . ($json ? 'application/json' : 'text/html') . '; charset=utf-8');
+		header('Cache-Control: no-store');
+		header('Cloudflare-CDN-Cache-Control: no-store');
+	}
+	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD')
+		return;
+
+	if ($json) {
+		$message = 'Внутрішня помилка серверу';
+		echo json_encode($api ? array('error' => 'server_error', 'message' => $message) : array('error' => $message), JSON_UNESCAPED_UNICODE);
+	} else {
+		$root = dirname(__DIR__);
+		$snapshot = $root . '/tmp/server-error-500.html';
+		$html = file_get_contents(is_readable($snapshot) ? $snapshot : $root . '/static/errors/500.html');
+		echo nichan_server_error_html($html, $status);
+	}
+}
+
+// The reserve leaves room to send the error page when PHP runs out of memory.
+$nichan_crash_reserve = str_repeat(' ', 65536);
 register_shutdown_function(function () {
 	$e = error_get_last();
-	if ($e && in_array($e['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR)))
-		nichan_error_report('Crash', $e['message'], $e['file'] . ':' . $e['line']);
+	if (!$e || !in_array($e['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR), true))
+		return;
+	unset($GLOBALS['nichan_crash_reserve']);
+	if (PHP_SAPI !== 'cli')
+		nichan_server_error_response();
+	nichan_error_report('Crash', $e['message'], $e['file'] . ':' . $e['line']);
 });
 set_exception_handler(function ($ex) {
+	unset($GLOBALS['nichan_crash_reserve']);
+	if (PHP_SAPI !== 'cli')
+		nichan_server_error_response();
 	nichan_error_report('Crash', get_class($ex) . ': ' . $ex->getMessage(), $ex->getFile() . ':' . $ex->getLine());
-	if (php_sapi_name() === 'cli') {
+	if (PHP_SAPI === 'cli') {
 		fwrite(STDERR, (string)$ex . "\n");
 		exit(1);
 	}
-	if (!headers_sent())
-		header((isset($_SERVER['SERVER_PROTOCOL']) ? $_SERVER['SERVER_PROTOCOL'] : 'HTTP/1.1') . ' 500 Internal Server Error');
-	echo 'Внутрішня помилка сайту. Адмінів уже повідомлено.';
 });
 
 // Warnings and notices when verbose_errors is off (the live site): the page goes on, the admins hear of it.
 // (With verbose_errors on, verbose_error_handler() turns them into error(), which reports them.)
 set_error_handler(function ($errno, $errstr, $errfile, $errline) {
+	// Let PHP stop and let the shutdown handler report these once as crashes.
+	if ($errno === E_USER_ERROR || $errno === E_RECOVERABLE_ERROR)
+		return false;
 	if (!(error_reporting() & $errno)) // silenced with @
 		return false;
 	if ($errno == E_DEPRECATED || $errno == E_USER_DEPRECATED)

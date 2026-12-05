@@ -93,8 +93,9 @@ function sql_open() {
 		$message = str_replace($config['db']['user'], '<em>hidden</em>', $message);
 		$message = str_replace($config['db']['password'], '<em>hidden</em>', $message);
 		
-		// Print error
-		error(_('Database error: ') . $message);
+		if (PHP_SAPI !== 'cli' && !headers_sent())
+			http_response_code(503);
+		throw new RuntimeException(_('Database error: ') . $message);
 	}
 }
 

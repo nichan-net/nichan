@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="uk" class="portal-root">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex">
+	<title>500 - Внутрішня помилка серверу</title>
+	<link rel="stylesheet" href="/stylesheets/footer.css">
+	<link rel="stylesheet" href="/stylesheets/style.css">
+	<link rel="stylesheet" id="stylesheet" href="/stylesheets/dark_nich.css">
+	<link rel="stylesheet" href="/stylesheets/nichan.css">
+	<link rel="stylesheet" href="/stylesheets/font-awesome/css/font-awesome.min.css">
+	<link rel="stylesheet" href="/stylesheets/portal.css">
+	<style>
+		/* Keep the message readable even when only the HTML and image can be served. */
+		.nichan-server-error #portal-main { box-sizing:border-box; width:100%; margin:0 auto; text-align:center; padding:calc(var(--portal-mast-height, 48px) + 16px) 16px 12px; }
+		.nichan-server-error #portal-main img { display:block; width:auto; height:auto; max-width:100%; max-height:min(394px, 48vh); margin:0 auto; }
+		.nichan-server-error #portal-main h1 { margin:.5em 0 .25em; font-size:clamp(1.5rem, 5vw, 2.6rem); line-height:1.15; color:inherit; text-align:center; }
+		.nichan-server-error #portal-main p { margin:0; text-align:center; line-height:1.5; }
+		.nichan-server-error #portal-main p.error-caption { margin:.35em auto 0; font-size:clamp(1.0625rem, 4.4vw, 1.375rem); font-weight:700; line-height:1.2; }
+	</style>
+	<script>
+		window.nichan_lang = 'uk';
+		try {
+			document.documentElement.classList.toggle('nichan-header-pinned', localStorage.getItem('nichan_header_pinned') === '1');
+		} catch (e) {}
+	</script>
+	<script src="/main.js" defer></script>
+	<script src="/js/locale/uk.js" defer></script>
+	<script src="/site-status.js" defer></script>
+	<script src="/js/nichan.js" defer></script>
+</head>
+<body class="nichan-portal portal-board-nav nichan-server-error">
+	<b>
+<div class="pages topleft">
+	<span class="nichan-nav-group">[&nbsp;<a href="/" title="Нічан"><i class="fa">&#xf015;</i></a>&nbsp;]</span>
+	<span class="nichan-nav-group">[&nbsp;<a href="/all/" title="Усі дошки">all</a>&nbsp;]</span>
+	<span class="nichan-nav-group">[&nbsp;<a href="/demotivator/" title="Створити демотиватор або мем">dm</a> / <a href="/rules.php" title="Питання й відповіді">FAQ</a> / <a href="/search.php" title="Пошук по дописах" aria-label="Пошук"><i class="fa fa-search"></i></a>&nbsp;]</span>
+</div>
+<div class="pages topright">
+	[&nbsp;<a href="/settings.php" class="nichan-settings-open" title="Налаштування" aria-label="Налаштування"><i class="fa fa-cog"></i></a>&nbsp;] <a href="javascript:void(0)" class="nichan-pin" title="Закріпити меню вгорі сторінки / відкріпити, щоб рухалося разом зі сторінкою"><i class="fa fa-thumb-tack"></i></a>
+</div>
+</b>
+	<main id="portal-main">
+		<img src="/images/server-error.png" alt="" width="394" height="394">
+		<p class="error-caption">Я ЩОСЬ НАТИСНУЛА І ВСЕ ПРОПАЛО</p>
+		<h1>500 - Внутрішня помилка серверу</h1>
+		<p>Адміну вже написали, він біжить лагодити.</p>
+	</main>
+	<footer class="portal-foot"><div class="nichan-footer-inner">
+	<div class="nichan-footer-copy">
+		<div>
+			Нічан © 2010-Heat Death of the Universe<br>
+			<a href="https://github.com/nichan-net/nichan">Нічан</a> - багатофункціональний іміджбордовий рушій<br>
+			Вітчизняна розробка на базі <a href="https://github.com/Stewart-Companies/Tinyboard">Tinyboard</a> і <a href="https://github.com/vichan-devel/vichan">Vichan</a>
+		</div>
+				<p>Адміністрація сайту не несе відповідальності за те, що тут понаписували.</p>
+				<div class="nichan-footer-apps"><a href="/">Нічан веб-апп</a></div>
+	</div>
+	<nav class="nichan-footer-nav" aria-label="Розділи сайту">
+		<a href="/statistics.php">Статистика</a>
+		<a href="/rules.php">Про нас</a>
+		<a href="/extras.php">Цікавинки</a>
+	</nav>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<FilesMatch "\.html$">
+	<IfModule mod_headers.c>
+		Header unset Cache-Control
+		Header always set Cache-Control "no-store"
+		Header always set Cloudflare-CDN-Cache-Control "no-store"
+	</IfModule>
+</FilesMatch>
