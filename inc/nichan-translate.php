@@ -19,7 +19,7 @@ function nichan_translate_languages() {
 	return $languages;
 }
 
-// Match Azure's codes and browser locales such as fr-CA, ru-RU and sr-Cyrl-RS.
+// Match Azure's codes and browser locales such as fr-CA, uk-UA and sr-Cyrl-RS.
 function nichan_translate_language($code) {
 	static $aliases = array('zh' => 'zh-Hans', 'zh-CN' => 'zh-Hans', 'zh-TW' => 'zh-Hant', 'zh-HK' => 'zh-Hant',
 		'zh-MO' => 'zh-Hant', 'no' => 'nb', 'pt-BR' => 'pt', 'sr' => 'sr-Latn', 'ua' => 'uk',
