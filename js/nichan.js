@@ -422,6 +422,9 @@
 	function loadPost(ref) {
 		var local = findPost(document, ref);
 		if (local && !local.closest('.nichan-preview')) return Promise.resolve(local);
+		return loadPostPage(ref);
+	}
+	function loadPostPage(ref) {
 		var url = ref.url.replace(/#.*$/, '');
 		if (!url) return Promise.resolve(null);
 		if (!postCache[url]) {
@@ -2514,35 +2517,82 @@
 		btn.textContent = '[k>l]';
 	}
 
-	function targetLang() {
-		var l = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
-		return l.split('-')[0].toLowerCase();
+	function azurePostTranslation(postBoard, id, lang) {
+		var params = new URLSearchParams({ board: postBoard, post: id, to: lang, lang: window.nichan_lang });
+		return fetch((window.configRoot || '/') + 'api/v1/translate', { method: 'POST', body: params }).then(function (r) {
+			return r.json().then(function (data) {
+				if (!r.ok || typeof data.translatedText !== 'string') return Promise.reject(data.message || T.failed);
+				return data.translatedText;
+			});
+		});
 	}
 
-	// Google's free web endpoint: no key needed, works from the browser. Falls back to opening
-	// translate.google.com with the text.
-	function translateClick(post, btn) {
+	function googlePostTranslation(text, lang) {
+		return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + encodeURIComponent(lang) + '&dt=t&q=' + encodeURIComponent(text.slice(0, 4500)))
+			.then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+			.then(function (data) { return data[0].map(function (seg) { return seg[0]; }).join(''); });
+	}
+
+	async function formatPostTranslation(body, text, postBoard, id, includesFullPost) {
+		if (!text) throw new Error();
+		// On a board index the full post can contain links outside the visible excerpt.
+		var more = body.querySelector('.toolong a.nichan-open-thread, .toolong a.nichan-expand');
+		if (includesFullPost && more && more.origin === location.origin && text.indexOf('>>') >= 0) {
+			var full = await loadPostPage({ board: postBoard, id: id, url: more.href });
+			body = (full && full.querySelector('div.body')) || body;
+		}
+		var links = new Map();
+		body.querySelectorAll('a[href]').forEach(function (a) {
+			links.set(a.textContent.trim(), a);
+		});
+		var result = document.createDocumentFragment();
+		text.split(/\r?\n/).forEach(function (line, i) {
+			if (i) result.appendChild(document.createElement('br'));
+			// Google sometimes inserts a space between the marker and the post number.
+			var parts = line.split(/(>>>[ \t\u00a0]*\/[^\s/<>]+\/[0-9]*|>>[ \t\u00a0]*[0-9]+)/g);
+			var parent = result;
+			var firstLink = parts.length > 1 && parts[0].trim() === '' && links.has(parts[1].replace(/\s/g, ''));
+			if (/^\s*>/.test(line) && !firstLink) {
+				parent = result.appendChild(document.createElement('span'));
+				parent.className = 'quote';
+			}
+			parts.forEach(function (part, index) {
+				var link = index % 2 && links.get(part.replace(/\s/g, ''));
+				parent.appendChild(link ? link.cloneNode(true) : document.createTextNode(part));
+			});
+		});
+		return result;
+	}
+
+	function translateClick(post, btn, postBoard) {
 		var body = post.querySelector('div.body');
-		if (!body) return;
+		if (!body || btn.hasAttribute('aria-busy')) return;
 		if (body.hasAttribute('data-nichan-original')) return toggleOriginal(body, btn, T.translate);
 		var text = body.innerText.trim();
 		if (!text) return;
-		var tl = targetLang();
+		var lang = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+		var tl = lang.split('-')[0].toLowerCase();
+		var azure = window.nichanStatus && window.nichanStatus.translateProvider === 'azure';
+		btn.setAttribute('aria-busy', 'true');
 		btn.textContent = '[' + T.translating + ']';
-		fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + encodeURIComponent(tl) + '&dt=t&q=' + encodeURIComponent(text.slice(0, 4500)))
-			.then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-			.then(function (data) {
-				var out = (data[0] || []).map(function (seg) { return seg[0]; }).join('');
+		var id = postIdOf(post);
+		var translation = azure ? azurePostTranslation(postBoard, id, lang) : googlePostTranslation(text, tl);
+		translation
+			.then(function (out) { return formatPostTranslation(body, out, postBoard, id, azure); })
+			.then(function (fragment) {
+				if (!btn.isConnected) return;
 				body.setAttribute('data-nichan-original', body.innerHTML);
 				body.setAttribute('data-nichan-original-text', body.textContent);
-				body.innerHTML = esc(out).replace(/\n/g, '<br>');
+				body.replaceChildren(fragment);
 				btn.textContent = '[' + T.original + ']';
 			})
-			.catch(function () {
+			.catch(function (err) {
+				if (!btn.isConnected) return;
 				btn.textContent = '[' + T.translate + ']';
-				if (confirm(T.translateFail))
+				if (azure) window.alert(esc(typeof err === 'string' ? err : T.failed));
+				else if (confirm(T.translateFail))
 					window.open('https://translate.google.com/?sl=auto&tl=' + encodeURIComponent(tl) + '&op=translate&text=' + encodeURIComponent(text.slice(0, 4500)), '_blank', 'noopener');
-			});
+			}).finally(function () { btn.removeAttribute('aria-busy'); });
 	}
 
 	// Settings -> "Кнопки": [l>k] is off unless switched on, [translate] (/int/) is on unless switched off.
@@ -2565,8 +2615,9 @@
 		Array.prototype.forEach.call((root.querySelectorAll ? root : document).querySelectorAll('div.post .intro'), function (intro) {
 			if (intro.querySelector('.nichan-post-tool') || intro.closest('.nichan-preview')) return;
 			var post = intro.closest('div.post');
-			var postBoard = (post.closest('[data-board]') || {}).getAttribute ? post.closest('[data-board]').getAttribute('data-board') : board;
-			var tr = translateBoard(postBoard || board);
+			var thread = post.closest('[data-board]');
+			var postBoard = (thread && thread.getAttribute('data-board')) || board;
+			var tr = translateBoard(postBoard);
 			if (!postToolOn(tr)) return;
 			var b = document.createElement('a');
 			b.href = 'javascript:void(0)';
@@ -2574,7 +2625,7 @@
 			if (tr) {
 				b.textContent = '[' + T.translate + ']';
 				b.title = window.nichanI18n.labels['Translate into your browser language'];
-				b.addEventListener('click', function () { translateClick(post, b); });
+				b.addEventListener('click', function () { translateClick(post, b, postBoard); });
 			} else {
 				b.textContent = '[l>k]';
 				b.title = window.nichanI18n.labels['Convert Latin text to Cyrillic'];

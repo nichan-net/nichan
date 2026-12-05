@@ -148,6 +148,7 @@ case 'translate/languages':
 	nichan_api_send(200, array('available' => nichan_translate_ready(), 'languages' => $languages), 'public, max-age=3600');
 
 case 'translate':
+	$lang = nichan_language(api_param('lang'));
 	// a post of the site into one of nichan_translate_languages() (inc/nichan-translate.php); never any other text
 	if (!nichan_translate_ready())
 		nichan_api_fail(503, 'not_configured', nichan_t('Translation is not available.', $lang));
@@ -173,16 +174,21 @@ case 'translate':
 	$text = nichan_translate_source($row['body_nomarkup']);
 	if ($subject === '' && $text === '')
 		nichan_api_fail(400, 'nothing_to_translate', nichan_t('The post has no text.', $lang));
-	$chars = mb_strlen($subject) + mb_strlen($text);
-	if ($chars > NICHAN_TRANSLATE_MAX_CHARS)
+	if (mb_strlen($subject) + mb_strlen($text) > NICHAN_TRANSLATE_MAX_CHARS)
 		nichan_api_fail(413, 'too_long', nichan_t('The post is too long to translate.', $lang));
 
-	$hash = md5($to . "\0" . $subject . "\0" . $text);
+	$texts = $subject !== '' ? array($subject) : array();
+	$layout = nichan_translate_layout($text, $texts);
+	// Plain posts can reuse their translations. Old entries never protected quote markers.
+	$hash = md5((count($layout) > 1 ? "quotes-v1\0" : '') . $to . "\0" . $subject . "\0" . $text);
 	if ($kept = nichan_translation_get($board['uri'], (int)$id, $to, $hash))
 		nichan_api_send(200, array('translatedText' => (string)$kept['body'], 'translatedSubject' => $subject !== '' ? (string)$kept['subject'] : null,
 			'from' => $kept['from_lang'] !== '' ? $kept['from_lang'] : null, 'to' => $to, 'cached' => true));
 
 	// what this address and the whole site may still send to Azure
+	if (!$texts)
+		nichan_api_send(200, array('translatedText' => $text, 'translatedSubject' => null, 'from' => null, 'to' => $to, 'cached' => false));
+	$chars = mb_strlen(implode('', $texts));
 	if (nichan_translate_used($who, 600) + $chars > NICHAN_TRANSLATE_IP_10MIN)
 		$wait = nichan_translate_wait($who, 600, NICHAN_TRANSLATE_IP_10MIN, $chars);
 	elseif (nichan_translate_used($who, 86400) + $chars > NICHAN_TRANSLATE_IP_DAY)
@@ -199,20 +205,28 @@ case 'translate':
 		nichan_api_fail(503, 'translate_unavailable', nichan_t('Translation is unavailable for now. Try again later.', $lang),
 			array('retry_after' => api_retry($wait)));
 
-	$texts = $subject !== '' ? array($subject, $text) : array($text);
-	if ($text === '')
-		$texts = array($subject);
-	$res = nichan_translate_azure($texts, $to);
-	if (isset($res['error'])) {
-		$extra = $res['retry_after'] ? array('retry_after' => api_retry($res['retry_after'])) : array();
-		nichan_api_fail(503, $res['error'] === 429 ? 'translate_busy' : 'translate_unavailable',
-			nichan_t('Translation is unavailable for now. Try again later.', $lang), $extra);
+	$translated = array();
+	$from = null;
+	// Azure Translate accepts up to 1,000 texts per request.
+	foreach (array_chunk($texts, 1000) as $batch) {
+		$res = nichan_translate_azure($batch, $to);
+		if (isset($res['error'])) {
+			$extra = $res['retry_after'] ? array('retry_after' => api_retry($res['retry_after'])) : array();
+			nichan_api_fail(503, $res['error'] === 429 ? 'translate_busy' : 'translate_unavailable',
+				nichan_t('Translation is unavailable for now. Try again later.', $lang), $extra);
+		}
+		nichan_translate_count($who, mb_strlen(implode('', $batch)));
+		$translated = array_merge($translated, $res['texts']);
+		$from = $from ?? $res['from'];
 	}
-	nichan_translate_count($who, $chars);
-	$out_subject = $subject !== '' ? $res['texts'][0] : null;
-	$out_text = $text === '' ? '' : end($res['texts']);
-	nichan_translation_put($board['uri'], (int)$id, $to, $hash, $out_subject, $out_text, $res['from']);
-	nichan_api_send(200, array('translatedText' => $out_text, 'translatedSubject' => $out_subject, 'from' => $res['from'], 'to' => $to, 'cached' => false));
+	$out_subject = $subject !== '' ? $translated[0] : null;
+	foreach ($layout as $i => $part) {
+		if (is_int($part))
+			$layout[$i] = $translated[$part];
+	}
+	$out_text = implode('', $layout);
+	nichan_translation_put($board['uri'], (int)$id, $to, $hash, $out_subject, $out_text, $from);
+	nichan_api_send(200, array('translatedText' => $out_text, 'translatedSubject' => $out_subject, 'from' => $from, 'to' => $to, 'cached' => false));
 
 case 'search':
 	require_once 'inc/nichan-search.php';

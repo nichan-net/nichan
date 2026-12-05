@@ -147,7 +147,15 @@
 					{% elseif not ffmpeg.path %}<strong>не знайдено</strong> <span class="unimportant">вкажіть $config['webm']['ffmpeg_path'] в inc/instance-config.php або покладіть ffmpeg у ~/bin</span>
 					{% else %}<strong>не працює:</strong> PHP без підтримки WebP у GD{% endif %}</td>
 			</tr>
-			<tr><th colspan="2" style="text-align:left;padding-top:10px">Azure Translator: переклад дописів у застосунку</th></tr>
+			<tr><th colspan="2" style="text-align:left;padding-top:10px">Переклад дописів</th></tr>
+			<tr>
+				<th><label for="f-web-translator">Перекладач на сайті</label></th>
+				<td><select id="f-web-translator" name="web_translate_provider">
+					<option value="google"{% if azure.web_provider == 'google' %} selected{% endif %}>Google Translate</option>
+					<option value="azure"{% if azure.web_provider == 'azure' %} selected{% endif %}>Microsoft Azure Translator</option>
+				</select> <span class="unimportant">Для кнопки [translate] на дошках. Застосунок використовує Azure.</span></td>
+			</tr>
+			<tr><th colspan="2" style="text-align:left;padding-top:10px">Microsoft Azure Translator</th></tr>
 			<tr>
 				<th><label for="f-azure_translator_key">Ключ</label></th>
 				<td><input type="password" id="f-azure_translator_key" name="azure_translator_key" size="46" autocomplete="new-password" placeholder="{{ secrets.azure_translator_key ? '••••••••••••••••  (збережено; введіть новий, щоб замінити)' : 'не задано' }}">
@@ -182,8 +190,8 @@
 		<p class="unimportant">Azure Translator: portal.azure.com → Create a resource → Translator; тариф Free F0 (2 млн символів на місяць) або S1.
 			Потім у ресурсі Keys and Endpoint: «KEY 1» — у поле «Ключ», «Location/Region» — у «Регіон». Адресу змінюйте, лише щоб
 			перекладати в одному регіоні (https://api-eur.cognitive.microsofttranslator.com — лише в ЄС). Ключ перевіряється одразу після збереження.
-			Перекладаються лише дописи сайту і лише з застосунку; одна адреса — до 20 000 символів за 10 хвилин і 100 000 на добу;
-			повторний переклад того самого допису береться з бази. Коли ліміт сайту вичерпано, застосунок отримує «тимчасово недоступно».</p>
+			Сайт і застосунок мають спільні ліміти Azure та використовують збережений переклад того самого допису на ту саму мову.
+			Одна адреса може перекласти до 20 000 символів за 10 хвилин і 100 000 за добу.</p>
 		<p class="unimportant">Ключі й токени зберігаються лише в базі даних і ніде на сторінках не показуються.
 			Токен бота дає @BotFather; ID чату модераторів зазвичай починається з -100. Без токена або чату сповіщення не надсилаються.
 			Кнопки «Видалити», «Видалити й забанити», «Відхилити» під скаргою спрацьовують лише в цьому чаті; хто натиснув — видно

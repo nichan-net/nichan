@@ -638,6 +638,7 @@ function nichan_board_status_script(array $uris) {
 		'captcha' => array('key' => in_array('recaptcha', $types, true) ? (string)nichan_setting('recaptcha_public') : '',
 			'boards' => (object)$types, 'country' => in_array('*', $country, true) ? array('*') : array_values(array_intersect($country, $uris))),
 		'translate' => array_values(array_filter($uris, 'nichan_board_translate_on')),
+		'translateProvider' => nichan_web_translate_provider(),
 		'view' => (string)nichan_setting('board_view_default', 'standard'),
 		'snow' => (bool)nichan_setting('snow_enabled', 1),
 		'banners' => (object)$banners, 'bannerLinks' => (object)$links

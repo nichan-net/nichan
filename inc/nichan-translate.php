@@ -11,34 +11,35 @@
 
 defined('TINYBOARD') or exit;
 
-// The languages the app may ask for: Europe's (not Russian), Japanese and Chinese. Code => name in the language itself.
+// The catalog is local and only loaded for translation requests.
 function nichan_translate_languages() {
-	return array(
-		'uk' => 'Українська', 'en' => 'English', 'pl' => 'Polski', 'de' => 'Deutsch', 'fr' => 'Français',
-		'es' => 'Español', 'it' => 'Italiano', 'pt' => 'Português (Brasil)', 'pt-PT' => 'Português (Portugal)',
-		'nl' => 'Nederlands', 'cs' => 'Čeština', 'sk' => 'Slovenčina', 'sl' => 'Slovenščina', 'hr' => 'Hrvatski',
-		'bs' => 'Bosanski', 'sr-Latn' => 'Srpski (latinica)', 'sr-Cyrl' => 'Српски (ћирилица)', 'mk' => 'Македонски',
-		'bg' => 'Български', 'ro' => 'Română', 'hu' => 'Magyar', 'el' => 'Ελληνικά', 'sq' => 'Shqip', 'be' => 'Беларуская',
-		'lt' => 'Lietuvių', 'lv' => 'Latviešu', 'et' => 'Eesti', 'fi' => 'Suomi', 'sv' => 'Svenska', 'da' => 'Dansk',
-		'nb' => 'Norsk Bokmål', 'is' => 'Íslenska', 'fo' => 'Føroyskt', 'ga' => 'Gaeilge', 'cy' => 'Cymraeg',
-		'mt' => 'Malti', 'lb' => 'Lëtzebuergesch', 'ca' => 'Català', 'gl' => 'Galego', 'eu' => 'Euskara',
-		'hsb' => 'Hornjoserbšćina', 'dsb' => 'Dolnoserbšćina', 'tr' => 'Türkçe', 'ka' => 'ქართული', 'hy' => 'Հայերեն',
-		'az' => 'Azərbaycan', 'ja' => '日本語', 'zh-Hans' => '中文 (简体)', 'zh-Hant' => '繁體中文', 'yue' => '粵語',
-	);
+	static $languages = null;
+	if ($languages === null)
+		$languages = require __DIR__ . '/nichan-translate-languages.php';
+	return $languages;
 }
 
-// The language as Azure spells it ("zh-hans", "ZH" -> "zh-Hans"), or null if it isn't offered.
+// Match Azure's codes and browser locales such as fr-CA, ru-RU and sr-Cyrl-RS.
 function nichan_translate_language($code) {
-	static $aliases = array('zh' => 'zh-Hans', 'zh-cn' => 'zh-Hans', 'zh-tw' => 'zh-Hant', 'zh-hk' => 'zh-Hant',
-		'no' => 'nb', 'pt-br' => 'pt', 'sr' => 'sr-Latn', 'ua' => 'uk');
-	$code = strtolower(trim((string)$code));
-	if (isset($aliases[$code]))
-		return $aliases[$code];
-	foreach (array_keys(nichan_translate_languages()) as $lang) {
-		if (strtolower($lang) === $code)
-			return $lang;
+	static $aliases = array('zh' => 'zh-Hans', 'zh-CN' => 'zh-Hans', 'zh-TW' => 'zh-Hant', 'zh-HK' => 'zh-Hant',
+		'zh-MO' => 'zh-Hant', 'no' => 'nb', 'pt-BR' => 'pt', 'sr' => 'sr-Latn', 'ua' => 'uk',
+		'mn' => 'mn-Cyrl', 'tlh' => 'tlh-Latn', 'tl' => 'fil', 'iw' => 'he', 'in' => 'id');
+	if (!preg_match('/^([a-z]{2,3})(?:-([a-z]{4}))?(?:-([a-z]{2}|[0-9]{3}))?$/iD', trim((string)$code), $parts))
+		return null;
+	$language = strtolower($parts[1]);
+	$script = !empty($parts[2]) ? '-' . ucfirst(strtolower($parts[2])) : '';
+	$region = !empty($parts[3]) ? '-' . strtoupper($parts[3]) : '';
+	$languages = nichan_translate_languages();
+	foreach (array($language . $script . $region, $language . $script, $language . $region, $language) as $tag) {
+		$target = $aliases[$tag] ?? $tag;
+		if (isset($languages[$target]))
+			return $target;
 	}
 	return null;
+}
+
+function nichan_web_translate_provider() {
+	return nichan_setting('web_translate_provider') === 'azure' ? 'azure' : 'google';
 }
 
 function nichan_translate_ready() {
@@ -84,12 +85,27 @@ function nichan_translate_source($body_nomarkup) {
 	$t = remove_modifiers((string)$body_nomarkup);
 	$t = nichan_strip_html(preg_replace('~<br\b[^>]*>|</(p|div|li|h[1-6])>~i', "\n", $t));
 	$t = preg_replace('~\[/?(b|i|u|s|spoiler|code|mod)\]~i', '', $t);
-	$t = preg_replace("/'''|''|\*\*|%%|__|~~|==/", '', $t);
-	$t = preg_replace('~>>>/[a-z0-9_]+/\d*|>>\d+~i', '', $t);
-	$t = preg_replace('~^[ \t]*>+[ \t]*~mu', '', $t);
+	// A board name can itself contain markup characters, for example >>>/a__b/12.
+	$t = preg_replace("#>>>/[^/\\s<>]+/(*SKIP)(*F)|'''|''|\\*\\*|%%|__|~~|==#", '', $t);
 	$t = preg_replace('~[ \t]+~u', ' ', str_replace("\r", '', $t));
 	$t = preg_replace('~ *\n *~u', "\n", $t);
 	return trim(preg_replace("~\n{3,}~", "\n\n", $t));
+}
+
+// Literal parts stay on the server. Each integer points to a text in the Azure request.
+function nichan_translate_layout($text, array &$texts) {
+	global $config;
+	$marker = '>>>/(?:' . $config['board_regex'] . ')/[0-9]*|>>[0-9]+|^>+(?:[ \t]+(?!>>[0-9]|>>>/)>+)*';
+	$parts = preg_match('~(?:' . $marker . ')~mu', $text)
+		? preg_split('~([ \t]*(?:' . $marker . ')[ \t]*|\n+)~mu', $text, -1, PREG_SPLIT_DELIM_CAPTURE)
+		: array($text);
+	foreach ($parts as $i => $part) {
+		if ($i % 2 === 0 && $part !== '') {
+			$parts[$i] = count($texts);
+			$texts[] = $part;
+		}
+	}
+	return $parts;
 }
 
 /* ---------------------------------------------------------------- what was sent to Azure */

@@ -351,6 +351,14 @@ function mod_nichan_boards() {
 	$text_ready = nichan_text_captcha_ready();
 
 	if (isset($_POST['save'])) {
+		if ($can_integration) {
+			$provider = $_POST['web_translate_provider'] ?? nichan_web_translate_provider();
+			if (!in_array($provider, array('google', 'azure'), true))
+				error('Оберіть перекладач для сайту.');
+			if ($provider === 'azure' && (isset($_POST['azure_translator_key_clear'])
+				|| (!nichan_translate_ready() && trim($_POST['azure_translator_key'] ?? '') === '')))
+				error('Для Azure Translator введіть ключ або оберіть Google Translate.');
+		}
 		$changes = array();
 		foreach ($boards as $b) {
 			$uri = $b['uri'];
@@ -443,7 +451,11 @@ function mod_nichan_boards() {
 				nichan_set_setting('telegram_ban_length', $_POST['telegram_ban_length']);
 				$changes[] = 'telegram ban length ' . $_POST['telegram_ban_length'];
 			}
-			// Azure Translator (the app's translations): the region and the address aren't secret, so they are shown
+			if ($provider !== nichan_web_translate_provider()) {
+				nichan_set_setting('web_translate_provider', $provider);
+				$changes[] = 'web translator ' . $provider;
+			}
+			// Azure Translator: the region and the address aren't secret, so they are shown
 			if (isset($_POST['azure_translator_region'])) {
 				$region = strtolower(trim($_POST['azure_translator_region']));
 				if (preg_match('/^[a-z0-9]{0,40}$/', $region) && $region !== (string)nichan_setting('azure_translator_region', '')) {
@@ -530,6 +542,7 @@ function mod_nichan_boards() {
 			'azure_translator_key' => nichan_translate_ready(),
 		),
 		'azure' => $can_integration ? array(
+			'web_provider' => nichan_web_translate_provider(),
 			'region' => (string)nichan_setting('azure_translator_region', ''),
 			'endpoint' => (string)nichan_setting('azure_translator_endpoint', ''),
 			'default_endpoint' => NICHAN_TRANSLATE_ENDPOINT,
