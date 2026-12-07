@@ -716,12 +716,8 @@
 	$config['additional_javascript'][] = 'js/multi-image.js';
 	$config['max_images'] = 4;
 
-	// Method to use for determing the max filesize. 
-	// "split" means that your max filesize is split between the images. For example, if your max filesize
-	// is 2MB, the filesizes of all files must add up to 2MB for it to work. 
-	// "each" means that each file can be 2MB, so if your max_images is 3, each post could contain 6MB of 
-	// images. "split" is recommended.
-	$config['multiimage_method'] = 'split';
+	// Apply max_filesize to each attachment. Set to "split" to share the limit across a post.
+	$config['multiimage_method'] = 'each';
 
 	// For resizing, maximum thumbnail dimensions.
 	$config['thumb_width'] = 255;

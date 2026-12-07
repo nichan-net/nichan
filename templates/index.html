@@ -157,7 +157,9 @@
                 {% set current = 0 %}{% for page in pages if page.selected %}{% set current = page.num - 1 %}{% endfor %}
                 {% set prev_label = nichan_t('Previous') %}
                 {% if current > 0 %}<a rel="prev" href="{{ pages[current - 1].link|e }}">{{ prev_label }}</a>{% else %}<span aria-disabled="true">{{ prev_label }}</span>{% endif %}
-                [ {% for page in pages %}{% if page.selected %}<span aria-current="page">{{ page.num }}</span>{% else %}<a href="{{ page.link|e }}"{% if loop.index0 == current + 1 %} rel="next"{% endif %}>{{ page.num }}</a>{% endif %}{% if not loop.last %} / {% endif %}{% endfor %} ]
+                [ {% for page in pages %}{% if page.selected %}<span aria-current="page">{{ page.num }}</span>{% else %}<a href="{{ page.link|e }}">{{ page.num }}</a>{% endif %}{% if not loop.last %} / {% endif %}{% endfor %} ]
+                {% set next_label = nichan_t('Next') %}
+                {% if pages[current + 1] is defined %}<a rel="next" href="{{ pages[current + 1].link|e }}">{{ next_label }}</a>{% else %}<span aria-disabled="true">{{ next_label }}</span>{% endif %}
                 {% if config.catalog_link and not no_post_form %} | <a href="{{ config.root }}{{ board.dir }}{{ config.catalog_link }}">{{ nichan_t('Catalog')|e }}</a> | <a href="{{ config.root }}{{ board.dir }}archive.html">{{ nichan_t('Archive')|e }}</a>{% endif %}
             </nav>{% endif %}
             {% if not no_post_form %}
