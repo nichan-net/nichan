@@ -25,7 +25,10 @@ CREATE TABLE IF NOT EXISTS ``posts_{{ board }}`` (
    KEY `thread_id` (`thread`,`id`),
    KEY `filehash` (`filehash`(40)),
    KEY `time` (`time`),
+   KEY `time_id` (`time`,`id`),
+   KEY `thread_files` (`thread`,`num_files`,`id`),
+   KEY `time_ip` (`time`,`ip`),
    KEY `ip` (`ip`),
    KEY `list_threads` (`thread`, `sticky`, `bump`)
- ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 AUTO_INCREMENT=1 ;
+ ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 AUTO_INCREMENT=1 ;
  

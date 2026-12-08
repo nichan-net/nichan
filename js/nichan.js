@@ -51,8 +51,8 @@
 		return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 	}
 	function onNewPosts(fn) {
-		// auto-reload.js / ajax.js announce new posts through jQuery.
-		if (window.jQuery) window.jQuery(document).on('new_post', function (e, post) { fn(post); });
+		// auto-reload.js / ajax.js / ukko.js announce new posts through jQuery.
+		if (window.jQuery) window.jQuery(document).on('new_post', function (e, post) { fn(post && post.jquery ? post[0] : post); });
 	}
 
 	/* ================================================================ editor */
@@ -632,7 +632,8 @@
 	function applyFilters(root, quiet) {
 		var tests = compileFilters();
 		var hidden = hiddenPosts();
-		Array.prototype.forEach.call((root || document).querySelectorAll('div.post'), function (post) {
+		var posts = root && root.nodeType === 1 && root.matches('div.post') ? [root] : (root && root.querySelectorAll ? root : document).querySelectorAll('div.post');
+		Array.prototype.forEach.call(posts, function (post) {
 			var inPreview = !!post.closest('.nichan-preview');
 			if (inPreview && !quiet) return;
 			if (!post.hasAttribute('data-nichan-img-shown'))
@@ -2897,8 +2898,26 @@
 		notify.checked = store('nichan_notify') === '1' && window.Notification && Notification.permission === 'granted';
 		var timer = null, nextUpdate = 0, countdown = bar.querySelector('.u-countdown');
 		var unseen = 0, title = document.title, busy = false;
-		var threadETag = null;
+		var threadETag = null, threadETagUrl = null;
+		// Long threads (>= 100 replies) publish a compact +50.html page with the newest 50 replies + stats.
+		var url50 = /\+50\.html$/.test(location.pathname) ? null : location.pathname.replace(/\.html$/, '+50.html');
+		var canUse50 = !!url50;
+		var pollDelays = [5000, 10000, 20000, 45000], pollStep = 0;
+		function currentDelay() {
+			var d = pollDelays[Math.min(pollStep, pollDelays.length - 1)];
+			return document.hidden ? Math.max(d, 30000) : d;
+		}
+		function scheduleNext() {
+			if (auto.checked) nextUpdate = Date.now() + currentDelay();
+		}
 
+		function replyCountNow() {
+			var n = 0;
+			Array.prototype.forEach.call(thread.children, function (p) {
+				if (p.matches('div.post.reply:not(.inline):not(.post-hover)')) n++;
+			});
+			return n;
+		}
 		function lastId() {
 			var id = Number(window.thread_id) || 0;
 			Array.prototype.forEach.call(thread.children, function (p) {
@@ -2906,32 +2925,53 @@
 			});
 			return id;
 		}
-		function poll(manual) {
+		function poll(manual, forceFull) {
 			if (busy) return;
-			if (manual === true) status.textContent = T.loading;
+			if (manual === true) { status.textContent = T.loading; pollStep = 0; }
 			busy = true;
+			var use50 = !forceFull && canUse50 && replyCountNow() >= 100;
+			var targetUrl = use50 ? url50 : location.pathname;
+			var sendETag = threadETagUrl === targetUrl ? threadETag : null;
 			// The published HTML (including a last-50 page) carries both replies and counts.
 			var etag;
-			fetch(location.pathname, { credentials: 'same-origin', cache: 'no-cache',
-				headers: threadETag ? { 'If-None-Match': threadETag } : {}
+			fetch(targetUrl, { credentials: 'same-origin', cache: 'no-cache',
+				headers: sendETag ? { 'If-None-Match': sendETag } : {}
 			}).then(function (r) {
+				if (use50 && r.status === 404) {
+					canUse50 = false;
+					busy = false;
+					poll(manual, true);
+					return undefined;
+				}
 				etag = r.headers.get('ETag');
-				if (r.status === 304 || (r.ok && etag && etag === threadETag)) return null;
+				if (r.status === 304 || (r.ok && etag && etag === sendETag)) return null;
 				if (!r.ok) throw new Error('Thread page unavailable');
 				return r.text();
 			}).then(function (html) {
+				if (html === undefined) return;
 				busy = false;
-				if (html === null) { if (manual === true) status.textContent = T.noNew; return; }
+				if (html === null) {
+					if (manual === true) status.textContent = T.noNew;
+					else pollStep = Math.min(pollStep + 1, pollDelays.length - 1);
+					scheduleNext();
+					return;
+				}
 				if (!html) throw new Error('Empty thread page');
 				var doc = new DOMParser().parseFromString(html, 'text/html');
 				if (!doc.getElementById(thread.id)) throw new Error('Thread missing from response');
-				var max = lastId(), added = [];
+				var max = lastId(), fetched = doc.querySelectorAll('div.thread > div.post.reply');
+				// If >50 new replies arrived while idle, +50.html may have a gap after max: fetch the full thread once.
+				if (use50 && fetched.length >= 50 && (parseInt(postIdOf(fetched[0]), 10) || 0) > max + 1) {
+					poll(manual, true);
+					return;
+				}
+				var added = [];
 				if (window.jQuery) window.jQuery(document).trigger('thread_refreshed', [doc.querySelector('#thread_stats .nichan-bump-remaining')]);
 				var after = thread.querySelector('div.post.op');
 				Array.prototype.forEach.call(thread.children, function (p) {
 					if (p.matches('div.post.reply:not(.inline):not(.post-hover)')) after = p;
 				});
-				Array.prototype.forEach.call(doc.querySelectorAll('div.thread > div.post.reply'), function (p) {
+				Array.prototype.forEach.call(fetched, function (p) {
 					if ((parseInt(postIdOf(p), 10) || 0) <= max || document.getElementById(p.id)) return;
 					var node = document.importNode(p, true), br = document.createElement('br');
 					var ref = after.nextSibling && after.nextSibling.nodeName === 'BR' ? after.nextSibling : after;
@@ -2941,11 +2981,19 @@
 					added.push(node);
 				});
 				threadETag = etag;
-				if (!added.length) { if (manual === true) status.textContent = T.noNew; return; }
+				threadETagUrl = targetUrl;
+				if (!added.length) {
+					if (manual === true) status.textContent = T.noNew;
+					else pollStep = Math.min(pollStep + 1, pollDelays.length - 1);
+					scheduleNext();
+					return;
+				}
+				pollStep = 0;
+				scheduleNext();
 				added.forEach(function (node) {
 					if (window.jQuery) window.jQuery(document).trigger('new_post', node);
 				});
-				afterNewPosts(document);
+				afterNewPosts(added);
 				status.textContent = '+' + added.length;
 				if (document.hidden) {
 					unseen += added.length;
@@ -2956,17 +3004,23 @@
 						n.onclick = function () { window.focus(); n.close(); };
 					}
 				}
-			}).catch(function () { busy = false; if (manual === true) status.textContent = T.failed; });
+			}).catch(function () {
+				busy = false;
+				pollStep = Math.min(pollStep + 1, pollDelays.length - 1);
+				scheduleNext();
+				if (manual === true) status.textContent = T.failed;
+			});
 		}
 		function setAuto() {
 			store('nichan_auto_update', auto.checked ? '1' : '0');
 			clearInterval(timer);
 			if (!auto.checked) { countdown.textContent = ''; return; }
-			nextUpdate = Date.now() + 5000;
+			pollStep = 0;
+			nextUpdate = Date.now() + currentDelay();
 			function tick() {
 				var now = Date.now();
-				if (now >= nextUpdate) { nextUpdate = now + 5000; poll(); }
-				countdown.textContent = '(' + Math.ceil((nextUpdate - now) / 1000) + window.nichanI18n.labels[' s)'];
+				if (now >= nextUpdate) { nextUpdate = now + currentDelay(); poll(); }
+				countdown.textContent = '(' + Math.max(1, Math.ceil((nextUpdate - now) / 1000)) + window.nichanI18n.labels[' s)'];
 			}
 			tick();
 			timer = setInterval(tick, 1000);
@@ -2997,7 +3051,12 @@
 			store('nichan_notify', notify.checked ? '1' : '0');
 		});
 		document.addEventListener('visibilitychange', function () {
-			if (!document.hidden) { unseen = 0; document.title = title; }
+			if (!document.hidden) {
+				unseen = 0;
+				document.title = title;
+				pollStep = 0;
+				if (auto.checked && nextUpdate > Date.now() + 5000) nextUpdate = Date.now() + 1000;
+			}
 		});
 		// after posting from this page, show the new post right away
 		if (window.jQuery) window.jQuery(document).ajaxComplete(function (e, xhr, opts) {
@@ -3209,7 +3268,8 @@
 	}
 	function buildCompact(root) {
 		if (!isBoardPage()) return;
-		Array.prototype.forEach.call((root.querySelectorAll ? root : document).querySelectorAll('.thread div.post'), function (post) {
+		var posts = root && root.nodeType === 1 && root.matches('div.post') ? [root] : (root && root.querySelectorAll ? root : document).querySelectorAll('.thread div.post');
+		Array.prototype.forEach.call(posts, function (post) {
 			if (post.hasAttribute('data-nichan-compact') || post.closest('.nichan-preview')) return;
 			post.setAttribute('data-nichan-compact', '1');
 			var body = post.querySelector('div.body');
@@ -3255,17 +3315,20 @@
 	}
 
 	function afterNewPosts(root) {
-		applyFilters(root);
-		addPostTools(root);
-		addPostMenus(root);
-		addFileActions(root);
-		if (document.documentElement.classList.contains('nichan-compact')) buildCompact(root);
-		embedLinks(root);
-		relabelLinks(root);
+		var targets = Array.isArray(root) ? root : [root || document];
+		targets.forEach(function (t) {
+			applyFilters(t);
+			addPostTools(t);
+			addPostMenus(t);
+			addFileActions(t);
+			if (document.documentElement.classList.contains('nichan-compact')) buildCompact(t);
+			embedLinks(t);
+			relabelLinks(t);
+			highlightCode(t);
+		});
 		updateReplies();
 		markRepliesToYou();
 		markThreadSeen();
-		highlightCode(root);
 		markOpPosts();
 	}
 
@@ -3420,12 +3483,13 @@
 	/* ================================================= live numbers, long posts */
 
 	// Board speed on the front page and in board footers is baked into static pages; fetch the
-	// current numbers (statistics.php?json=1, cached for a minute) and put them in.
+	// current numbers from edge-cached /statistics.json, falling back to statistics.php?json=1
+	// if the static file is missing or older than 10 minutes (which also refreshes it).
 	function setupLiveStats() {
 		var box = document.querySelector('.nichan-speed-box');
 		var spans = document.querySelectorAll('.nichan-live-hour, .nichan-live-month');
 		if (!box && !spans.length) return;
-		fetch('/statistics.php?json=1', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+		var apply = function (d) {
 			if (!d || !d.boards) return;
 			if (box && d.table) box.innerHTML = d.table;
 			Array.prototype.forEach.call(spans, function (el) {
@@ -3438,7 +3502,19 @@
 					el.parentNode.hidden = false;
 				}
 			});
-		}).catch(function () {});
+		};
+		fetch('/statistics.json', { credentials: 'same-origin' })
+			.then(function (r) { return r.ok ? r.json() : null; })
+			.catch(function () { return null; })
+			.then(function (d) {
+				if (d && d.boards && typeof d.generated === 'number' && (Date.now() / 1000 - d.generated) <= 600) {
+					apply(d);
+					return;
+				}
+				return fetch('/statistics.php?json=1', { credentials: 'same-origin' })
+					.then(function (r) { return r.ok ? r.json() : null; })
+					.then(apply);
+			}).catch(function () {});
 	}
 
 	// "Post too long" on board pages: the first "here" unfolds the whole text right there (the post
@@ -3544,7 +3620,7 @@
 		setupLongPosts();
 		setupThreadUpdates();
 		// posts added by ajax.js (after posting) or other scripts
-		onNewPosts(function () { afterNewPosts(document); });
+		onNewPosts(function (post) { afterNewPosts(post || document); });
 		// the visitor's own script (settings -> "Власний код"), last, in this browser only; its errors stay its own
 		var ownJs = store('nichan_custom_js');
 		if (ownJs) { try { (new Function(ownJs))(); } catch (e) { if (window.console) console.error('nichan: own JavaScript:', e); } }

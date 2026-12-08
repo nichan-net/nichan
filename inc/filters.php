@@ -244,6 +244,7 @@ function do_filters(array $post) {
 			$filter->action();
 	}
 	
-	purge_flood_table();
+	if (mt_rand(1, 20) === 1)
+		purge_flood_table();
 }
 

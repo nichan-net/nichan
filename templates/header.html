@@ -1,5 +1,10 @@
+{% set nichan_base_css = nichan_bundle('stylesheets/nichan-base.css', [config.root ~ 'stylesheets/footer.css', config.url_stylesheet]) %}
+{% if nichan_base_css %}
+<link rel="stylesheet" href="{{ nichan_base_css }}">
+{% else %}
 <link rel="stylesheet" href="{{ nichan_asset(config.root ~ 'stylesheets/footer.css') }}">
 <link rel="stylesheet" media="screen" href="{{ nichan_asset(config.url_stylesheet) }}">
+{% endif %}
 		{% if config.url_favicon %}<link rel="shortcut icon" href="{{ config.url_favicon }}">{% endif %}
 		{# web app: install to the home screen (manifest.webmanifest, sw.js) #}
 		<link rel="manifest" href="{{ config.root }}manifest.webmanifest">
@@ -19,7 +24,7 @@
 		} catch (e) {} })();</script>
 		{% if config.default_stylesheet.1 != '' %}<link rel="stylesheet" type="text/css" id="stylesheet" href="{{ nichan_asset(config.uri_stylesheets ~ config.default_stylesheet.1) }}">{% endif %}
 		<link rel="stylesheet" href="{{ nichan_asset(config.root ~ 'stylesheets/nichan.css') }}">
-		{% if config.font_awesome %}<link rel="stylesheet" href="{{ config.root }}{{ config.font_awesome_css }}">{% endif %}
+		{% if config.font_awesome %}<link rel="stylesheet" href="{{ nichan_asset(config.root ~ config.font_awesome_css) }}">{% endif %}
 		{% if config.country_flags_condensed %}<link rel="stylesheet" href="{{ nichan_asset(config.root ~ config.country_flags_condensed_css) }}">{% endif %}
 		{% if config.user_flag %}<link rel="stylesheet" href="{{ config.root }}static/flags/custom.css">{% endif %}
 		{# flags found from the address: regions of Ukraine, each board's own pictures (on /all/ and in quotes too) #}
@@ -82,19 +87,40 @@
 </script>
 		{# main.js applies the style the visitor picked, so every page loads it. #}
 		<script src="{{ nichan_asset(config.root ~ 'js/locale/' ~ nichan_language(config.locale) ~ '.js') }}"></script>
-		<script type="text/javascript" src="{{ config.url_javascript }}"></script>
+		<script type="text/javascript" src="{{ nichan_asset(config.url_javascript) }}"></script>
 		{# The front page only needs site status when nichan.js initializes its controls. #}
 		{% set defer_front_status = is_front_page and not nojavascript and not config.additional_javascript_compile %}
 		{% if not nojavascript %}
 			{% if not config.additional_javascript_compile %}
-			{% for javascript in config.additional_javascript if page_scripts is not defined or javascript in page_scripts %}
-				{% if defer_front_status and not mod and javascript == 'js/nichan.js' %}<script defer src="{{ config.root }}site-status.js"></script>{% endif %}
-				<script type="text/javascript"{% if page_scripts is defined %} defer{% endif %} src="{{ nichan_asset(config.additional_javascript_url ~ javascript) }}"></script>
-			{% endfor %}
+				{% if page_scripts is not defined and not mod %}
+					{% set nichan_bundle_list = [] %}
+					{% set nichan_has_main = false %}
+					{% for javascript in config.additional_javascript %}
+						{% if javascript == 'js/nichan.js' %}
+							{% set nichan_has_main = true %}
+						{% else %}
+							{% set nichan_bundle_list = nichan_bundle_list|merge([config.additional_javascript_url ~ javascript]) %}
+						{% endif %}
+					{% endfor %}
+					{% set nichan_bundle_url = nichan_bundle_list ? nichan_bundle('js/nichan-bundle.js', nichan_bundle_list) : '' %}
+					{% if nichan_bundle_url %}
+						<script type="text/javascript" defer src="{{ nichan_bundle_url }}"></script>
+						{% if nichan_has_main %}<script type="text/javascript" defer src="{{ nichan_asset(config.additional_javascript_url ~ 'js/nichan.js') }}"></script>{% endif %}
+					{% else %}
+						{% for javascript in config.additional_javascript %}
+							<script type="text/javascript" defer src="{{ nichan_asset(config.additional_javascript_url ~ javascript) }}"></script>
+						{% endfor %}
+					{% endif %}
+				{% else %}
+					{% for javascript in config.additional_javascript if page_scripts is not defined or javascript in page_scripts %}
+						{% if defer_front_status and not mod and javascript == 'js/nichan.js' %}<script defer src="{{ config.root }}site-status.js"></script>{% endif %}
+						<script type="text/javascript"{% if page_scripts is defined or not mod %} defer{% endif %} src="{{ nichan_asset(config.additional_javascript_url ~ javascript) }}"></script>
+					{% endfor %}
+				{% endif %}
 			{% endif %}
 		{% else %}
 			{# pages without the board scripts (FAQ, statistics, ...) still get the menu's settings and the style switch #}
-			<script type="text/javascript" src="{{ nichan_asset(config.additional_javascript_url ~ 'js/nichan.js') }}"></script>
+			<script type="text/javascript"{% if not mod %} defer{% endif %} src="{{ nichan_asset(config.additional_javascript_url ~ 'js/nichan.js') }}"></script>
 		{% endif %}
 		{% if not mod %}
 		{# reCAPTCHA on/off and its site key come from this tiny file (rewritten from mod.php, no rebuild needed). #}

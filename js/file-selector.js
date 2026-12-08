@@ -26,8 +26,8 @@ $(document).ready(function () {
 	}
 });
 
-// disabled by user, or incompatible browser.
-if (localStorage.file_dragdrop == 'false' || !(window.URL.createObjectURL && window.File))
+// disabled by user, incompatible browser, or already initialized.
+if (localStorage.file_dragdrop == 'false' || !(window.URL.createObjectURL && window.File) || !$('#upload_file').length)
 	return;
 
 // multipost not enabled

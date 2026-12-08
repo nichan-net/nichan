@@ -46,7 +46,8 @@ function nichan_stats_read_cache($file, $name, $revision = null) {
 function nichan_stats_cached($name, $max_age, $compute, $allow_stale = false, $revision = null) {
 	$file = nichan_stats_cache_file($name);
 	$data = nichan_stats_read_cache($file, $name, $revision);
-	if ($data !== null && ($allow_stale || $data['generated'] > time() - $max_age))
+	if ($data !== null && ($allow_stale || $data['generated'] > time() - $max_age)
+			&& ($name !== 'speed' || is_file(dirname(__DIR__) . '/statistics.json')))
 		return $data;
 	if ($compute === null)
 		return null;
@@ -63,6 +64,8 @@ function nichan_stats_cached($name, $max_age, $compute, $allow_stale = false, $r
 		// Another request may have finished refreshing since the first read.
 		$data = nichan_stats_read_cache($file, $name, $revision);
 		if ($data !== null && $data['generated'] > time() - $max_age) {
+			if ($name === 'speed' && !is_file(dirname(__DIR__) . '/statistics.json'))
+				nichan_stats_write_public_json($data);
 			fclose($lock);
 			return $data;
 		}
@@ -75,6 +78,8 @@ function nichan_stats_cached($name, $max_age, $compute, $allow_stale = false, $r
 	$tmp = $file . '.' . getmypid() . '.tmp';
 	if (@file_put_contents($tmp, json_encode($fresh)) !== false)
 		@rename($tmp, $file);
+	if ($lock && $name === 'speed')
+		nichan_stats_write_public_json($fresh);
 
 	if ($lock) {
 		flock($lock, LOCK_UN);
@@ -121,6 +126,9 @@ function nichan_stats_flush() {
 	try {
 		foreach (glob(dirname(__DIR__) . '/tmp/cache/nichan-*.json') ?: array() as $f)
 			@unlink($f);
+		@unlink(dirname(__DIR__) . '/statistics.json');
+		if (function_exists('nichan_cf_queue'))
+			nichan_cf_queue('statistics.json');
 	} finally {
 		if ($lock)
 			fclose($lock);
@@ -133,6 +141,31 @@ function nichan_stats_flush() {
  */
 function nichan_stats($max_age = NICHAN_STATS_MAX_AGE, $allow_stale = false) {
 	return nichan_stats_cached('speed', $max_age, 'nichan_stats_compute', $allow_stale);
+}
+
+function nichan_stats_public_payload(array $stats) {
+	$boards = array();
+	foreach ($stats['boards'] as $uri => $b)
+		$boards[$uri] = array('per_hour' => $b['per_hour'], 'month_posters' => $b['month_posters']);
+	return array('generated' => $stats['generated'], 'boards' => $boards, 'table' => nichan_stats_speed_table($stats));
+}
+
+function nichan_stats_write_public_json(array $stats, $json = null) {
+	$path = dirname(__DIR__) . '/statistics.json';
+	if ($json === null)
+		$json = json_encode(nichan_stats_public_payload($stats));
+	if (!is_string($json) || $json === '')
+		return;
+	$tmp = $path . '.' . getmypid() . '.tmp';
+	if (@file_put_contents($tmp, $json) !== false) {
+		@chmod($tmp, 0644);
+		if (@rename($tmp, $path)) {
+			if (function_exists('nichan_cf_queue'))
+				nichan_cf_queue('statistics.json');
+			return;
+		}
+		@unlink($tmp);
+	}
 }
 
 function nichan_stats_compute() {
@@ -154,26 +187,30 @@ function nichan_stats_compute() {
 		'total' => array('day_posts' => 0, 'day_posters' => 0, 'month_posters' => 0, 'daily' => $empty_series),
 	);
 
-	$ip_union_day = array();
-	$ip_union_month = array();
+	$all_day_ips = array();
+	$all_month_ips = array();
 	foreach (nichan_stats_boards() as $uri => $title) {
-		$query = prepare(sprintf("SELECT COUNT(*) AS `posts`, COUNT(DISTINCT `ip`) AS `posters` FROM ``posts_%s`` WHERE `time` > :t", $uri));
-		$query->bindValue(':t', $day_ago, PDO::PARAM_INT);
-		$query->execute() or error(db_error($query));
-		$day = $query->fetch(PDO::FETCH_ASSOC);
-
-		$query = prepare(sprintf("SELECT COUNT(DISTINCT `ip`) FROM ``posts_%s`` WHERE `time` >= :t", $uri));
-		$query->bindValue(':t', $from, PDO::PARAM_INT);
-		$query->execute() or error(db_error($query));
-		$month_posters = (int)$query->fetchColumn();
-
+		// Single covering-index scan (time, ip) replaces 3 per-board queries + 2 cross-board UNION ALL scans.
 		// Bucketing in PHP keeps day boundaries right across DST changes.
 		$daily = $empty_series;
 		$hourly = array(7 => array_fill(0, 24, 0), 31 => array_fill(0, 24, 0));
-		$query = prepare(sprintf("SELECT `time` FROM ``posts_%s`` WHERE `time` >= :t", $uri));
+		$day_posts = 0;
+		$board_day_ips = array();
+		$board_month_ips = array();
+
+		$query = prepare(sprintf("SELECT `time`, `ip` FROM ``posts_%s`` WHERE `time` >= :t", $uri));
 		$query->bindValue(':t', $from, PDO::PARAM_INT);
 		$query->execute() or error(db_error($query));
-		while (($time = $query->fetchColumn()) !== false) {
+		while ($row = $query->fetch(PDO::FETCH_NUM)) {
+			$time = (int)$row[0];
+			$ip = (string)$row[1];
+			$board_month_ips[$ip] = true;
+			$all_month_ips[$ip] = true;
+			if ($time > $day_ago) {
+				$day_posts++;
+				$board_day_ips[$ip] = true;
+				$all_day_ips[$ip] = true;
+			}
 			$d = date('Y-m-d', $time);
 			if (isset($daily[$d])) {
 				$daily[$d]++;
@@ -188,23 +225,17 @@ function nichan_stats_compute() {
 		$result['hourly'][$uri] = $hourly;
 		$result['boards'][$uri] = array(
 			'title' => $title,
-			'day_posts' => (int)$day['posts'],
-			'day_posters' => (int)$day['posters'],
-			'per_hour' => round($day['posts'] / 24, 2),
-			'month_posters' => $month_posters,
+			'day_posts' => $day_posts,
+			'day_posters' => count($board_day_ips),
+			'per_hour' => round($day_posts / 24, 2),
+			'month_posters' => count($board_month_ips),
 			'daily' => $daily,
 		);
-		$result['total']['day_posts'] += (int)$day['posts'];
-		$ip_union_day[] = sprintf("SELECT `ip` FROM ``posts_%s`` WHERE `time` > %d", $uri, $day_ago);
-		$ip_union_month[] = sprintf("SELECT `ip` FROM ``posts_%s`` WHERE `time` >= %d", $uri, $from);
+		$result['total']['day_posts'] += $day_posts;
 	}
 
-	if ($ip_union_day) {
-		$query = query('SELECT COUNT(DISTINCT `ip`) FROM (' . implode(' UNION ALL ', $ip_union_day) . ') AS `u`') or error(db_error());
-		$result['total']['day_posters'] = (int)$query->fetchColumn();
-		$query = query('SELECT COUNT(DISTINCT `ip`) FROM (' . implode(' UNION ALL ', $ip_union_month) . ') AS `u`') or error(db_error());
-		$result['total']['month_posters'] = (int)$query->fetchColumn();
-	}
+	$result['total']['day_posters'] = count($all_day_ips);
+	$result['total']['month_posters'] = count($all_month_ips);
 	$result['total']['per_hour'] = round($result['total']['day_posts'] / 24, 2);
 
 	return $result;

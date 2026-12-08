@@ -746,6 +746,8 @@ if (isset($_POST['delete'])) {
 
 	if ($post['has_file'] && $sticker === '') {
 		foreach ($post['files'] as $key => &$file) {
+		$dont_copy_file = false;
+		$thumb_copied = false;
 		$spoiler = $file['spoiler_requested'];
 		unset($file['spoiler_requested']);
 		if ($file['is_an_image']) {
@@ -834,6 +836,7 @@ if (isset($_POST['delete'])) {
 			
 				// Copy, because there's nothing to resize
 				copy($file['tmp_name'], $file['thumb']);
+				$thumb_copied = true;
 			
 				$file['thumbwidth'] = $image->size->width;
 				$file['thumbheight'] = $image->size->height;
@@ -906,19 +909,21 @@ if (isset($_POST['delete'])) {
 			}
 		}
 		
-		if (!isset($dont_copy_file) || !$dont_copy_file) {
+		if (!$dont_copy_file) {
 			if (isset($file['file_tmp'])) {
 				if (!@rename($file['tmp_name'], $file['file']))
 					error($config['error']['nomove']);
 				chmod($file['file'], 0644);
-			} elseif (!@move_uploaded_file($file['tmp_name'], $file['file']))
+			} elseif (!@move_uploaded_file($file['tmp_name'], $file['file'])) {
 				error($config['error']['nomove']);
 			}
 		}
 		// no GPS position, phone model etc. in published pictures (inc/nichan-metadata.php)
 		nichan_strip_metadata($file['file'], $file['extension']);
-		if (isset($file['thumb']) && !in_array($file['thumb'], array('spoiler', 'file')))
+		if (isset($file['thumb']) && !in_array($file['thumb'], array('spoiler', 'file')) && ($thumb_copied || substr($file['thumb'], -5) !== '.webp'))
 			nichan_strip_metadata($file['thumb']);
+		}
+		unset($file);
 
 		if ($config['image_reject_repost']) {
 			if ($p = getPostByHash($post['filehash'])) {
@@ -1102,6 +1107,16 @@ if (isset($_POST['delete'])) {
 		));
 	}
 	
+	$finish_response = function () {
+		if (function_exists('fastcgi_finish_request'))
+			@fastcgi_finish_request();
+		elseif (function_exists('litespeed_finish_request'))
+			@litespeed_finish_request();
+	};
+	// When redirecting straight into the already-built thread (noko), send the response now and rebuild indexes in the background.
+	if ($noko)
+		$finish_response();
+
 	if ($config['try_smarter'] && $post['op'])
 		$build_pages = range(1, $config['max_pages']);
 	
@@ -1112,9 +1127,9 @@ if (isset($_POST['delete'])) {
 	
 	buildIndex();
 
-	// We are already done, let's continue our heavy-lifting work in the background (if we run off FastCGI)
-	if (function_exists('fastcgi_finish_request'))
-		@fastcgi_finish_request();
+	// We are already done, let's continue our heavy-lifting work in the background (FastCGI / LiteSpeed)
+	if (!$noko)
+		$finish_response();
 
 	if ($post['op'])
 		rebuildThemes('post-thread', $board['uri']);

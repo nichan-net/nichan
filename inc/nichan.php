@@ -10,7 +10,7 @@
 
 defined('TINYBOARD') or exit;
 
-define('NICHAN_SCHEMA_VERSION', 24);
+define('NICHAN_SCHEMA_VERSION', 25);
 
 // Board visibility levels (``boards``.`visibility`).
 define('NICHAN_VISIBILITY_PUBLIC', 0);
@@ -22,17 +22,57 @@ define('NICHAN_VISIBILITY_UNLISTED', 3); // hidden: open to anyone with the link
 
 $nichan_settings = null;
 
+function nichan_uses_apcu() {
+	global $config;
+	return ($config['cache']['enabled'] ?? false) === 'apcu' && class_exists('Cache', false)
+		&& function_exists('apcu_enabled') && apcu_enabled();
+}
+
+function nichan_settings_cache_clear() {
+	if (nichan_uses_apcu()) {
+		apcu_delete(Cache::apcuPrefix() . 'settings:public');
+		apcu_delete(Cache::apcuPrefix() . 'api:boards');
+	}
+}
+
 function nichan_setting($name, $default = null) {
 	global $nichan_settings;
+	static $complete = false;
+	static $lazy_keys = array('faq_uk' => true, 'faq_en' => true, 'extras' => true);
+	// Only visitor-facing settings belong in shared memory. Read all other settings from the database once per request.
+	static $public_keys = array(
+		'site_name' => true, 'site_name_en' => true, 'site_home_subtitle' => true, 'site_tagline' => true,
+		'site_tagline_en' => true, 'site_description' => true, 'site_public_url' => true, 'site_menu' => true,
+		'site_twitter' => true, 'site_image' => true, 'site_footer' => true, 'site_header_image' => true,
+		'snow_enabled' => true, 'board_view_default' => true, 'dm_watermark_optional' => true,
+		'front_posts' => true, 'front_images' => true, 'front_images_op' => true, 'front_images_spoilers' => true
+	);
 	if ($nichan_settings === null) {
-		$nichan_settings = array();
-		$query = query('SELECT `name`, `value` FROM ``nichan_settings``');
+		$complete = false;
+		$cached = nichan_uses_apcu() ? apcu_fetch(Cache::apcuPrefix() . 'settings:public') : false;
+		$nichan_settings = is_array($cached) ? $cached : array();
+	}
+	if (!$complete && !array_key_exists($name, $nichan_settings) && !isset($lazy_keys[$name])) {
+		$query = query("SELECT `name`, `value` FROM ``nichan_settings`` WHERE `name` NOT IN ('faq_uk', 'faq_en', 'extras')");
 		if ($query) {
 			foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row)
 				$nichan_settings[$row['name']] = $row['value'];
+			$complete = true;
+			if (nichan_uses_apcu()) {
+				$public = array_intersect_key($nichan_settings, $public_keys) + array_fill_keys(array_keys($public_keys), null);
+				apcu_store(Cache::apcuPrefix() . 'settings:public', $public, 30);
+			}
 		}
 	}
-	return array_key_exists($name, $nichan_settings) ? $nichan_settings[$name] : $default;
+	if (isset($lazy_keys[$name]) && !array_key_exists($name, $nichan_settings)) {
+		$q = prepare('SELECT `value` FROM ``nichan_settings`` WHERE `name` = :name LIMIT 1');
+		$q->bindValue(':name', $name);
+		if ($q->execute()) {
+			$val = $q->fetchColumn();
+			$nichan_settings[$name] = $val !== false ? $val : null;
+		}
+	}
+	return array_key_exists($name, $nichan_settings) && $nichan_settings[$name] !== null ? $nichan_settings[$name] : $default;
 }
 
 function nichan_set_setting($name, $value) {
@@ -43,6 +83,7 @@ function nichan_set_setting($name, $value) {
 	$query->execute() or error(db_error($query));
 	if ($nichan_settings !== null)
 		$nichan_settings[$name] = $value;
+	nichan_settings_cache_clear();
 }
 
 function nichan_delete_setting($name) {
@@ -52,6 +93,7 @@ function nichan_delete_setting($name) {
 	$query->execute() or error(db_error($query));
 	if ($nichan_settings !== null)
 		unset($nichan_settings[$name]);
+	nichan_settings_cache_clear();
 }
 
 /* -------------------------------------------------------------- migrations */
@@ -86,6 +128,24 @@ function nichan_column_exists($table, $column) {
 	return (bool)$query->fetchColumn();
 }
 
+function nichan_index_exists($table, $index) {
+	global $config;
+	$query = prepare('SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t AND INDEX_NAME = :i');
+	$query->bindValue(':t', $config['db']['prefix'] . $table);
+	$query->bindValue(':i', $index);
+	$query->execute() or error(db_error($query));
+	return (bool)$query->fetchColumn();
+}
+
+function nichan_table_engine($table) {
+	global $config;
+	$query = prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t');
+	$query->bindValue(':t', $config['db']['prefix'] . $table);
+	$query->execute() or error(db_error($query));
+	$engine = $query->fetchColumn();
+	return $engine !== false ? (string)$engine : null;
+}
+
 /*
  * Brings any copy of the nichan database (including a fresh dump of the old live site) up to date.
  * Every step checks before it changes anything, so running it again is harmless.
@@ -98,7 +158,7 @@ function nichan_migrate($verbose = false) {
 		`name` VARCHAR(64) NOT NULL,
 		`value` MEDIUMTEXT NULL,
 		PRIMARY KEY (`name`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 
 	if (!nichan_column_exists('boards', 'visibility')) {
 		query('ALTER TABLE ``boards`` ADD `visibility` TINYINT(1) NOT NULL DEFAULT 0') or error(db_error());
@@ -131,7 +191,7 @@ function nichan_migrate($verbose = false) {
 		`note` VARCHAR(200) NULL,
 		`created` INT UNSIGNED NOT NULL,
 		PRIMARY KEY (`id`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 
 	// v3 ----------------------------------------------------------------------------------------
 	// Captcha: the reCAPTCHA "switch + list of boards" becomes a captcha type per board
@@ -170,7 +230,7 @@ function nichan_migrate($verbose = false) {
 		`created` INT UNSIGNED NOT NULL,
 		PRIMARY KEY (`id`),
 		KEY `created` (`created`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 
 	// v4 ----------------------------------------------------------------------------------------
 	// Banned files: MD5 of exact copies and a picture hash for re-saved ones (inc/nichan-filebans.php).
@@ -186,7 +246,7 @@ function nichan_migrate($verbose = false) {
 		`last_hit` INT UNSIGNED NULL,
 		PRIMARY KEY (`id`),
 		UNIQUE KEY `md5` (`md5`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 
 	// v5 ----------------------------------------------------------------------------------------
 	// Word filters (block / replace) and flood cooldowns (inc/nichan-antispam.php).
@@ -203,14 +263,14 @@ function nichan_migrate($verbose = false) {
 		`hits` INT UNSIGNED NOT NULL DEFAULT 0,
 		`last_hit` INT UNSIGNED NULL,
 		PRIMARY KEY (`id`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	query('CREATE TABLE IF NOT EXISTS ``nichan_post_log`` (
 		`ip` VARCHAR(39) CHARACTER SET ascii NOT NULL,
 		`time` INT UNSIGNED NOT NULL,
 		`thread` TINYINT(1) NOT NULL DEFAULT 0,
 		KEY `ip_time` (`ip`, `time`),
 		KEY `time` (`time`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	query('CREATE TABLE IF NOT EXISTS ``nichan_cooldowns`` (
 		`ip` VARCHAR(39) CHARACTER SET ascii NOT NULL,
 		`until` INT UNSIGNED NOT NULL,
@@ -219,7 +279,7 @@ function nichan_migrate($verbose = false) {
 		`reason` VARCHAR(100) NOT NULL DEFAULT \'\',
 		`created` INT UNSIGNED NOT NULL,
 		PRIMARY KEY (`ip`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	// v6: attempts counted per IP (or per user name) for the rate limits: logins, reports, captchas, deletes
 	query('CREATE TABLE IF NOT EXISTS ``nichan_rate`` (
 		`kind` VARCHAR(16) CHARACTER SET ascii NOT NULL,
@@ -227,7 +287,7 @@ function nichan_migrate($verbose = false) {
 		`time` INT UNSIGNED NOT NULL,
 		KEY `kind_who_time` (`kind`, `who`, `time`),
 		KEY `time` (`time`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	// v7: push notifications about replies (inc/nichan-push.php)
 	query('CREATE TABLE IF NOT EXISTS ``nichan_push_subs`` (
 		`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -241,7 +301,7 @@ function nichan_migrate($verbose = false) {
 		`fails` INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (`id`),
 		UNIQUE KEY `endpoint_hash` (`endpoint_hash`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	query('CREATE TABLE IF NOT EXISTS ``nichan_push_posts`` (
 		`sub` INT UNSIGNED NOT NULL,
 		`board` VARCHAR(58) NOT NULL,
@@ -250,7 +310,7 @@ function nichan_migrate($verbose = false) {
 		PRIMARY KEY (`board`, `post`, `sub`),
 		KEY `sub` (`sub`),
 		KEY `time` (`time`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	// v8: threads — the OP mark, the archive, continuations, threads waiting for a moderator (inc/nichan-threads.php)
 	query('CREATE TABLE IF NOT EXISTS ``nichan_opmarks`` (
 		`board` VARCHAR(58) NOT NULL,
@@ -258,14 +318,14 @@ function nichan_migrate($verbose = false) {
 		`ip` VARCHAR(39) CHARACTER SET ascii NOT NULL,
 		`password` VARCHAR(20) NOT NULL DEFAULT \'\',
 		PRIMARY KEY (`board`, `thread`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	query('CREATE TABLE IF NOT EXISTS ``nichan_archive`` (
 		`board` VARCHAR(58) NOT NULL,
 		`thread` INT UNSIGNED NOT NULL,
 		`time` INT UNSIGNED NOT NULL,
 		PRIMARY KEY (`board`, `thread`),
 		KEY `board_time` (`board`, `time`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	// v9: a thread taken out of the archive is unlocked only if the archive locked it
 	if (!nichan_column_exists('nichan_archive', 'was_locked'))
 		query('ALTER TABLE ``nichan_archive`` ADD `was_locked` TINYINT(1) NOT NULL DEFAULT 0') or error(db_error());
@@ -275,7 +335,7 @@ function nichan_migrate($verbose = false) {
 		`new` INT UNSIGNED NOT NULL,
 		PRIMARY KEY (`board`, `old`),
 		KEY `new` (`board`, `new`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	query('CREATE TABLE IF NOT EXISTS ``nichan_pending`` (
 		`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		`board` VARCHAR(58) NOT NULL,
@@ -283,7 +343,7 @@ function nichan_migrate($verbose = false) {
 		`time` INT UNSIGNED NOT NULL,
 		`data` MEDIUMTEXT NOT NULL,
 		PRIMARY KEY (`id`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	// v10: a waiting thread keeps its fate for its author's page ("на розгляді" / "схвалено" / "відхилено")
 	if (!nichan_column_exists('nichan_pending', 'status')) {
 		query('ALTER TABLE ``nichan_pending`` ADD `token` CHAR(32) CHARACTER SET ascii NOT NULL DEFAULT \'\', ADD `status` VARCHAR(10) CHARACTER SET ascii NOT NULL DEFAULT \'pending\',
@@ -297,7 +357,7 @@ function nichan_migrate($verbose = false) {
 		`seen` INT UNSIGNED NOT NULL,
 		PRIMARY KEY (`visitor`, `board`, `thread`),
 		KEY `seen` (`seen`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	// v12 ---------------------------------------------------------------------------------------
 	// News gets a short description, a moment until which it is up, and a switch; the old entries were
 	// never shown anywhere, so they go straight to the archive instead of popping up on the front page.
@@ -352,14 +412,14 @@ function nichan_migrate($verbose = false) {
 		`time` INT UNSIGNED NOT NULL,
 		PRIMARY KEY (`board`, `post`, `lang`),
 		KEY `time` (`time`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	query('CREATE TABLE IF NOT EXISTS ``nichan_translate_use`` (
 		`who` VARCHAR(64) NOT NULL,
 		`time` INT UNSIGNED NOT NULL,
 		`chars` INT UNSIGNED NOT NULL,
 		KEY `who_time` (`who`, `time`),
 		KEY `time` (`time`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 
 	// v18 ---------------------------------------------------------------------------------------
 	// Requests per minute of one kind from one address, one row per minute (the app's notification check runs
@@ -371,7 +431,7 @@ function nichan_migrate($verbose = false) {
 		`n` INT UNSIGNED NOT NULL,
 		PRIMARY KEY (`kind`, `who`, `minute`),
 		KEY `minute` (`minute`)
-	) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 
 	// v19: link alerts are independent of visitor reports and never hold publication.
 	query('CREATE TABLE IF NOT EXISTS ``nichan_link_alerts`` (
@@ -412,9 +472,67 @@ function nichan_migrate($verbose = false) {
 	if ((int)$push_lang->fetchColumn() < 8)
 		query("ALTER TABLE ``nichan_push_subs`` MODIFY `lang` VARCHAR(8) CHARACTER SET ascii NOT NULL DEFAULT 'uk'") or error(db_error());
 
+	// v25: InnoDB for row-level locking on concurrent writes + missing indexes on hot queries.
+	$innodb_tables = array(
+		'antispam', 'bans', 'ban_appeals', 'boards', 'captchas', 'cites', 'flood', 'ip_notes',
+		'modlogs', 'mods', 'mutes', 'news', 'nntp_references', 'noticeboard', 'pages', 'pms',
+		'reports', 'robot', 'search_queries', 'theme_settings',
+		'nichan_settings', 'nichan_trips', 'nichan_captchas', 'nichan_banned_files',
+		'nichan_word_filters', 'nichan_post_log', 'nichan_cooldowns', 'nichan_rate',
+		'nichan_push_subs', 'nichan_push_posts', 'nichan_opmarks', 'nichan_archive',
+		'nichan_continuations', 'nichan_pending', 'nichan_online', 'nichan_translations',
+		'nichan_translate_use', 'nichan_rate_counter', 'nichan_link_alerts'
+	);
+	$board_uris = array();
+	$bq = query('SELECT `uri` FROM ``boards``');
+	if ($bq) {
+		foreach ($bq->fetchAll(PDO::FETCH_COLUMN) as $uri) {
+			if (preg_match('/^' . $config['board_regex'] . '$/u', $uri)) {
+				$board_uris[] = $uri;
+				$innodb_tables[] = 'posts_' . $uri;
+			}
+		}
+	}
+	foreach ($innodb_tables as $tbl) {
+		$eng = nichan_table_engine($tbl);
+		if ($eng !== null && strcasecmp($eng, 'InnoDB') !== 0) {
+			query(sprintf('ALTER TABLE ``%s`` ENGINE=InnoDB', $tbl)) or error(db_error());
+			$log($tbl . ' converted to InnoDB');
+		}
+	}
+	if (nichan_table_engine('nichan_online') !== null && !nichan_index_exists('nichan_online', 'board_seen_visitor')) {
+		query('ALTER TABLE ``nichan_online`` ADD KEY `board_seen_visitor` (`board`, `seen`, `visitor`)') or error(db_error());
+		$log('nichan_online.board_seen_visitor index added');
+	}
+	if (nichan_table_engine('search_queries') !== null && !nichan_index_exists('search_queries', 'time')) {
+		query('ALTER TABLE ``search_queries`` ADD KEY `time` (`time`)') or error(db_error());
+		$log('search_queries.time index added');
+	}
+	if (nichan_table_engine('reports') !== null && !nichan_index_exists('reports', 'board_post')) {
+		query('ALTER TABLE ``reports`` ADD KEY `board_post` (`board`, `post`)') or error(db_error());
+		$log('reports.board_post index added');
+	}
+	foreach ($board_uris as $uri) {
+		$tbl = 'posts_' . $uri;
+		if (nichan_table_engine($tbl) === null)
+			continue;
+		$adds = array();
+		if (!nichan_index_exists($tbl, 'time_id'))
+			$adds[] = 'ADD KEY `time_id` (`time`, `id`)';
+		if (!nichan_index_exists($tbl, 'thread_files'))
+			$adds[] = 'ADD KEY `thread_files` (`thread`, `num_files`, `id`)';
+		if (!nichan_index_exists($tbl, 'time_ip'))
+			$adds[] = 'ADD KEY `time_ip` (`time`, `ip`)';
+		if ($adds) {
+			query(sprintf('ALTER TABLE ``%s`` %s', $tbl, implode(', ', $adds))) or error(db_error());
+			$log($tbl . ' indexes added');
+		}
+	}
+
 	// Board rows are cached; drop the cached copies so the new columns show up.
 	if (class_exists('Cache'))
 		Cache::flush();
+	nichan_settings_cache_clear();
 
 	nichan_write_board_access_files();
 	nichan_write_posting_status_files();
@@ -584,6 +702,7 @@ function nichan_protect_board_files($uri) {
 function nichan_write_board_access_files() {
 	global $config;
 	nichan_lock_board_access_files();
+	nichan_settings_cache_clear();
 	foreach (listBoards() as $b) {
 		$file = sprintf($config['board_path'], $b['uri']) . '.htaccess';
 		if (in_array((int)$b['visibility'], array(NICHAN_VISIBILITY_STAFF, NICHAN_VISIBILITY_ADMINS), true)) {
@@ -824,10 +943,37 @@ function nichan_deleted_file_image($actor, $config) {
 	return array('src' => null, 'alt' => nichan_t('File deleted'));
 }
 
+// Spec-safe CSS minifier: strips comments and safe whitespace without altering strings, url(), calc(), or descendant :pseudo selectors.
+function nichan_minify_css($css) {
+	$css = preg_replace_callback(
+		'~("(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|url\(\s*(?:"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|[^)\r\n]*)\s*\))|/\*[\s\S]*?\*/~',
+		function ($m) {
+			return isset($m[1]) && $m[1] !== '' ? $m[1] : '';
+		},
+		$css
+	);
+	if ($css === null)
+		return null;
+	$parts = preg_split('~("(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|url\([^)]*\))~', $css, -1, PREG_SPLIT_DELIM_CAPTURE);
+	if ($parts === false)
+		return null;
+	foreach ($parts as $i => $part) {
+		if (($i & 1) === 1)
+			continue;
+		$part = preg_replace('/\s+/', ' ', $part);
+		$part = preg_replace('/\s*([{};,])\s*/', '$1', $part);
+		$part = preg_replace('/:\s+/', ':', $part);
+		$part = str_replace(';}', '}', $part);
+		$parts[$i] = $part;
+	}
+	return trim(implode('', $parts));
+}
+
 // Keep the original URL directory so relative references inside stylesheets still work.
 function nichan_asset($path) {
 	global $config;
 	static $versions = array();
+	static $manifest = null;
 	if (isset($versions[$path]))
 		return $versions[$path];
 	if (!preg_match('~\.(js|css)$~D', $path, $match) || preg_match('~^(?:[a-z]+:)?//|(?:^|/)\.\.(?:/|$)~i', $path))
@@ -837,16 +983,45 @@ function nichan_asset($path) {
 	$file = dirname(__DIR__) . '/' . $relative;
 	if (!is_file($file))
 		return $path;
-	if (!preg_match('~^(?:js|stylesheets)/~', $relative) || in_array(basename($relative), array('custom.css', 'geo.css', 'posting-status.css', 'site-status.js'), true))
-		return $path . '?v=' . filemtime($file);
+	$is_immutable_target = $relative === 'main.js'
+		|| (preg_match('~^(?:js|stylesheets)/~', $relative) && !in_array(basename($relative), array('custom.css', 'geo.css', 'posting-status.css', 'site-status.js'), true));
+	if (!$is_immutable_target)
+		return $versions[$path] = $path . '?v=' . filemtime($file);
+
+	$dir = dirname(__DIR__) . '/tmp/nichan-assets';
+	$manifest_file = $dir . '/manifest.php';
+	if ($manifest === null) {
+		$loaded = is_file($manifest_file) ? @include $manifest_file : null;
+		$manifest = is_array($loaded) ? $loaded : array();
+	}
+
+	$ext = $match[1];
+	// Do not invoke PECL jsmin(): its C extension has a buffer-corruption bug on PHP 8.5 that can append
+	// stale bytes from earlier calls onto minified JS; Cloudflare Brotli already compresses JS on the edge.
+	$use_cssmin = $ext === 'css' && substr($relative, -8) !== '.min.css';
+	$mode = $use_cssmin ? 'cssmin1' : 'raw';
+	$mtime = @filemtime($file);
+	$size = @filesize($file);
+	if ($mtime !== false && $size !== false && isset($manifest[$relative]) && is_array($manifest[$relative])
+		&& ($manifest[$relative][0] ?? null) === $mtime
+		&& ($manifest[$relative][1] ?? null) === $size
+		&& ($manifest[$relative][2] ?? null) === $mode
+		&& !empty($manifest[$relative][3])
+		&& is_file($dir . '/' . $manifest[$relative][3] . '.' . $ext)) {
+		return $versions[$path] = $path . '?v=' . $manifest[$relative][3];
+	}
 
 	// An old generated board page must still receive the exact bytes named by its URL.
 	$bytes = file_get_contents($file);
 	if ($bytes === false)
 		return $path;
+	if ($use_cssmin) {
+		$minified = nichan_minify_css($bytes);
+		if (is_string($minified) && $minified !== '')
+			$bytes = $minified;
+	}
 	$hash = hash('sha256', $bytes);
-	$dir = dirname(__DIR__) . '/tmp/nichan-assets';
-	$snapshot = $dir . '/' . $hash . '.' . $match[1];
+	$snapshot = $dir . '/' . $hash . '.' . $ext;
 	if (!is_file($snapshot)) {
 		if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir))
 			return $path;
@@ -860,7 +1035,144 @@ function nichan_asset($path) {
 				return $path;
 		}
 	}
+	if ($mtime !== false && $size !== false) {
+		$manifest[$relative] = array($mtime, $size, $mode, $hash);
+		$lock = @fopen($dir . '/manifest.lock', 'c');
+		if ($lock && flock($lock, LOCK_EX)) {
+			$disk = is_file($manifest_file) ? @include $manifest_file : null;
+			$merged = is_array($disk) ? $disk : array();
+			$merged[$relative] = $manifest[$relative];
+			$tmp = @tempnam($dir, 'mf-');
+			if ($tmp !== false) {
+				$php = "<?php\nreturn " . var_export($merged, true) . ";\n";
+				if (@file_put_contents($tmp, $php) === strlen($php) && @chmod($tmp, 0644) && @rename($tmp, $manifest_file)) {
+					if (function_exists('opcache_invalidate'))
+						@opcache_invalidate($manifest_file, true);
+				} else {
+					@unlink($tmp);
+				}
+			}
+			flock($lock, LOCK_UN);
+		}
+		if ($lock)
+			fclose($lock);
+	}
 	return $versions[$path] = $path . '?v=' . $hash;
+}
+
+// Combine multiple local JS or CSS files into one content-addressed, immutable snapshot under tmp/nichan-assets/.
+// $virtual_path must live under js/ or stylesheets/ (e.g. 'js/nichan-bundle.js', 'stylesheets/nichan-base.css')
+// so relative CSS url(...) references keep their directory and .htaccess rewrites ?v=<sha256> cleanly.
+function nichan_bundle($virtual_path, array $paths) {
+	global $config;
+	static $versions = array();
+	static $manifest = null;
+
+	$root = $config['root'] ?? '/';
+	$vrel = ltrim($root !== '' && strpos($virtual_path, $root) === 0 ? substr($virtual_path, strlen($root)) : $virtual_path, '/');
+	if (!preg_match('~^(?:js|stylesheets)/.+\.(js|css)$~D', $vrel, $match) || preg_match('~(?:^|/)\.\.(?:/|$)~', $vrel))
+		return '';
+	$ext = $match[1];
+	$vdir = dirname($vrel);
+
+	$resolved = array();
+	$sig_parts = array();
+	$site_root = dirname(__DIR__);
+	foreach ($paths as $p) {
+		if (!is_string($p) || $p === '')
+			continue;
+		if (!preg_match('~\.' . $ext . '$~D', $p) || preg_match('~^(?:[a-z]+:)?//|(?:^|/)\.\.(?:/|$)~i', $p))
+			return '';
+		$rel = ltrim($root !== '' && strpos($p, $root) === 0 ? substr($p, strlen($root)) : $p, '/');
+		if ($ext === 'css' && dirname($rel) !== $vdir)
+			return '';
+		$file = $site_root . '/' . $rel;
+		if (!is_file($file))
+			continue;
+		$mtime = @filemtime($file);
+		$size = @filesize($file);
+		if ($mtime === false || $size === false)
+			return '';
+		$resolved[] = array($rel, $file);
+		$sig_parts[] = $rel . ':' . $mtime . ':' . $size;
+	}
+	if (!$resolved)
+		return '';
+
+	$mode = $ext === 'css' ? 'cssmin1' : 'raw';
+	$sig = hash('sha256', $mode . '|' . implode('|', $sig_parts));
+	$mem_key = $vrel . '|' . $sig;
+	if (isset($versions[$mem_key]))
+		return $versions[$mem_key];
+
+	$dir = $site_root . '/tmp/nichan-assets';
+	$manifest_file = $dir . '/manifest.php';
+	if ($manifest === null) {
+		$loaded = is_file($manifest_file) ? @include $manifest_file : null;
+		$manifest = is_array($loaded) ? $loaded : array();
+	}
+
+	$mkey = 'bundle:' . $vrel . ':' . substr(md5(implode('|', array_column($resolved, 0))), 0, 12);
+	if (isset($manifest[$mkey]) && is_array($manifest[$mkey])
+		&& ($manifest[$mkey][0] ?? null) === $sig
+		&& ($manifest[$mkey][1] ?? null) === $mode
+		&& !empty($manifest[$mkey][2])
+		&& is_file($dir . '/' . $manifest[$mkey][2] . '.' . $ext)) {
+		return $versions[$mem_key] = $root . $vrel . '?v=' . $manifest[$mkey][2];
+	}
+
+	$chunks = array();
+	foreach ($resolved as $entry) {
+		list($rel, $file) = $entry;
+		$bytes = file_get_contents($file);
+		if ($bytes === false)
+			return '';
+		if ($ext === 'css' && substr($rel, -8) !== '.min.css') {
+			$minified = nichan_minify_css($bytes);
+			if (is_string($minified) && $minified !== '')
+				$bytes = $minified;
+		}
+		$chunks[] = $bytes;
+	}
+	$combined = implode($ext === 'js' ? "\n;\n" : "\n", $chunks);
+	$hash = hash('sha256', $combined);
+	$snapshot = $dir . '/' . $hash . '.' . $ext;
+	if (!is_file($snapshot)) {
+		if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir))
+			return '';
+		$tmp = tempnam($dir, 'build-');
+		if ($tmp === false)
+			return '';
+		$written = file_put_contents($tmp, $combined) === strlen($combined) && chmod($tmp, 0644) && @rename($tmp, $snapshot);
+		if (!$written) {
+			@unlink($tmp);
+			if (!is_file($snapshot))
+				return '';
+		}
+	}
+
+	$manifest[$mkey] = array($sig, $mode, $hash);
+	$lock = @fopen($dir . '/manifest.lock', 'c');
+	if ($lock && flock($lock, LOCK_EX)) {
+		$disk = is_file($manifest_file) ? @include $manifest_file : null;
+		$merged = is_array($disk) ? $disk : array();
+		$merged[$mkey] = $manifest[$mkey];
+		$tmp = @tempnam($dir, 'mf-');
+		if ($tmp !== false) {
+			$php = "<?php\nreturn " . var_export($merged, true) . ";\n";
+			if (@file_put_contents($tmp, $php) === strlen($php) && @chmod($tmp, 0644) && @rename($tmp, $manifest_file)) {
+				if (function_exists('opcache_invalidate'))
+					@opcache_invalidate($manifest_file, true);
+			} else {
+				@unlink($tmp);
+			}
+		}
+		flock($lock, LOCK_UN);
+	}
+	if ($lock)
+		fclose($lock);
+
+	return $versions[$mem_key] = $root . $vrel . '?v=' . $hash;
 }
 
 function nichan_default_capcode($who = null) {

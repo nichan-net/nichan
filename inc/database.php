@@ -64,6 +64,9 @@ function sql_open() {
 	$dsn = $config['db']['type'] . ':' .
 		($unix_socket ? 'unix_socket=' . $unix_socket : 'host=' . $config['db']['server']) .
 		';dbname=' . $config['db']['database'];
+	$is_mysql = $config['db']['type'] === 'mysql';
+	if ($is_mysql)
+		$dsn .= ';charset=utf8mb4';
 	if (!empty($config['db']['dsn']))
 		$dsn .= ';' . $config['db']['dsn'];
 	try {
@@ -71,6 +74,13 @@ function sql_open() {
 			PDO::ATTR_TIMEOUT => $config['db']['timeout'],
 			PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => true
 		);
+		// The engine relies on lenient inserts (e.g. empty strings into int columns); don't depend
+		// on whatever global sql_mode the hosting's MariaDB happens to have.
+		$init_attr = defined('Pdo\\Mysql::ATTR_INIT_COMMAND') ? constant('Pdo\\Mysql::ATTR_INIT_COMMAND')
+			: (defined('PDO::MYSQL_ATTR_INIT_COMMAND') ? PDO::MYSQL_ATTR_INIT_COMMAND : null);
+		$init_sql_mode = $is_mysql && $init_attr !== null;
+		if ($init_sql_mode)
+			$options[$init_attr] = "SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'";
 		if ($config['db']['persistent'])
 			$options[PDO::ATTR_PERSISTENT] = true;
 		$pdo = new PDO($dsn, $config['db']['user'], $config['db']['password'], $options);
@@ -78,13 +88,14 @@ function sql_open() {
 		if ($config['debug'])
 			$debug['time']['db_connect'] = '~' . round((microtime(true) - $start) * 1000, 2) . 'ms';
 		
-		if (mysql_version() >= 50503)
-			query('SET NAMES utf8mb4') or error(db_error());
-		else
-			query('SET NAMES utf8') or error(db_error());
-		// The engine relies on lenient inserts (e.g. empty strings into int columns); don't depend
-		// on whatever global sql_mode the hosting's MariaDB happens to have.
-		query("SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'") or error(db_error());
+		if (!$is_mysql) {
+			if (mysql_version() >= 50503)
+				query('SET NAMES utf8mb4') or error(db_error());
+			else
+				query('SET NAMES utf8') or error(db_error());
+		}
+		if (!$init_sql_mode)
+			query("SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'") or error(db_error());
 		return $pdo;
 	} catch(PDOException $e) {
 		$message = $e->getMessage();

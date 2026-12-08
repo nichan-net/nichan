@@ -20,11 +20,12 @@
 			foreach ($boards as $uri)
 				catalog_build_one($uri, $settings);
 		} elseif (in_array($action, array('post', 'post-thread', 'post-delete')) && in_array($board, $boards)) {
-			catalog_build_one($board, $settings);
+			// Replies never change index.rss (newest 50 threads sorted by creation time).
+			catalog_build_one($board, $settings, $action !== 'post');
 		}
 	}
 
-	function catalog_build_one($uri, $settings) {
+	function catalog_build_one($uri, $settings, $build_rss = true) {
 		global $config;
 		$action = generation_strategy('sb_catalog', array($uri));
 		if ($action == 'delete') {
@@ -32,13 +33,13 @@
 			file_unlink($config['dir']['home'] . $uri . '/index.rss');
 		} elseif ($action == 'rebuild') {
 			$b = new Catalog();
-			$b->build($settings, $uri);
+			$b->build($settings, $uri, $build_rss);
 		}
 	}
 
 	// Wrap functions in a class so they don't interfere with normal Tinyboard operations
 	class Catalog {
-		public function build($settings, $board_name) {
+		public function build($settings, $board_name, $build_rss = true) {
 			global $config, $board;
 
 			if (!isset($board) || $board['uri'] != $board_name) {
@@ -47,13 +48,17 @@
 				}
 			}
 
-			// the threads with their reply and picture counts, in one pass
+			// Pre-aggregate reply/image counts per thread before joining OPs (avoids grouping wide OP rows).
 			$query = query(sprintf("SELECT `op`.`id`, `op`.`thread`, `op`.`subject`, `op`.`body`, `op`.`body_nomarkup`, `op`.`files`, `op`.`embed`,
 				`op`.`time`, `op`.`bump`, `op`.`sticky`, `op`.`locked`, `op`.`slug`,
-				COUNT(`r`.`id`) AS `reply_count`, IFNULL(SUM(`r`.`num_files`), 0) AS `image_count`
-				FROM ``posts_%s`` AS `op` LEFT JOIN ``posts_%s`` AS `r` ON `r`.`thread` = `op`.`id`
+				IFNULL(`r`.`reply_count`, 0) AS `reply_count`, IFNULL(`r`.`image_count`, 0) AS `image_count`
+				FROM ``posts_%s`` AS `op`
+				LEFT JOIN (
+					SELECT `thread`, COUNT(*) AS `reply_count`, SUM(`num_files`) AS `image_count`
+					FROM ``posts_%s`` WHERE `thread` IS NOT NULL GROUP BY `thread`
+				) AS `r` ON `r`.`thread` = `op`.`id`
 				LEFT JOIN ``nichan_archive`` AS `ar` ON `ar`.`board` = %s AND `ar`.`thread` = `op`.`id`
-				WHERE `op`.`thread` IS NULL AND `ar`.`thread` IS NULL GROUP BY `op`.`id` ORDER BY `op`.`sticky` DESC, `op`.`bump` DESC",
+				WHERE `op`.`thread` IS NULL AND `ar`.`thread` IS NULL ORDER BY `op`.`sticky` DESC, `op`.`bump` DESC",
 				$board_name, $board_name, $GLOBALS['pdo']->quote($board_name))) or error(db_error());
 
 			$threads = array();
@@ -100,13 +105,15 @@
 				'link' => $config['root'] . $board['dir']
 			)));
 
-			// the feed: the newest threads first
-			$feed = $threads;
-			usort($feed, function ($a, $b) { return $b['time'] - $a['time']; });
-			file_write($config['dir']['home'] . $board_name . '/index.rss', Element('themes/catalog/index.rss', Array(
-				'config' => $config,
-				'recent_posts' => array_slice($feed, 0, 50),
-				'board' => $board
-			)));
+			if ($build_rss) {
+				// the feed: the newest threads first
+				$feed = $threads;
+				usort($feed, function ($a, $b) { return $b['time'] - $a['time']; });
+				file_write($config['dir']['home'] . $board_name . '/index.rss', Element('themes/catalog/index.rss', Array(
+					'config' => $config,
+					'recent_posts' => array_slice($feed, 0, 50),
+					'board' => $board
+				)));
+			}
 		}
 	};

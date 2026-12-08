@@ -20,19 +20,28 @@ function nichan_since_board_snapshot($uri) {
 	$titles = array();
 	$reply_counts = array();
 	// [time, thread (the post itself for a new thread), new thread?]
-	$rows = query(sprintf('SELECT p.id, p.thread, p.time,
-		CASE WHEN p.thread IS NULL THEN (SELECT COUNT(*) FROM ``posts_%s`` r WHERE r.thread = p.id) END AS replies
-		FROM ``posts_%s`` p WHERE p.time > %d', $uri, $uri, $from));
+	$rows = query(sprintf('SELECT `id`, `thread`, `time` FROM ``posts_%s`` WHERE `time` > %d', $uri, $from));
 	$threads = array();
+	$new_threads = array();
 	while ($r = $rows->fetch(PDO::FETCH_ASSOC)) {
 		$thread = $r['thread'] ? (int)$r['thread'] : (int)$r['id'];
 		$posts[] = array((int)$r['time'], $thread, $r['thread'] ? 0 : 1);
 		$threads[$thread] = true;
-		if ($r['thread'] === null)
-			$reply_counts[$thread] = (int)$r['replies'];
+		if ($r['thread'] === null) {
+			$reply_counts[$thread] = 0;
+			$new_threads[] = $thread;
+		}
 	}
 	if (!$threads)
 		return array('posts' => array(), 'titles' => array(), 'replies' => array());
+	if ($new_threads) {
+		$rc = query(sprintf('SELECT `thread`, COUNT(*) AS `n` FROM ``posts_%s`` WHERE `thread` IN (%s) GROUP BY `thread`',
+			$uri, implode(',', $new_threads)));
+		if ($rc) {
+			while ($c = $rc->fetch(PDO::FETCH_ASSOC))
+				$reply_counts[(int)$c['thread']] = (int)$c['n'];
+		}
+	}
 	// what the threads are called: the subject, else the start of the first post
 	$q = query(sprintf('SELECT `id`, `subject`, `body_nomarkup` FROM ``posts_%s`` WHERE `thread` IS NULL AND `id` IN (%s)',
 		$uri, implode(',', array_map('intval', array_keys($threads)))));

@@ -128,7 +128,7 @@
 				<input type="file" name="file" id="upload_file">
 				{% if config.spoiler_images %}<label class="file-spoiler"><input type="checkbox" name="spoiler_files[]" value="file"> {{ nichan_t('Spoiler')|e }}</label>{% endif %}
 
-				<script type="text/javascript">if (typeof init_file_selector !== 'undefined') init_file_selector({{ config.max_images }});</script>
+				<script type="text/javascript">onready(function () { if (typeof init_file_selector !== 'undefined') init_file_selector({{ config.max_images }}); });</script>
 
 				{% if config.allow_upload_by_url %}
 					<div style="float:none;text-align:left" id="upload_url">

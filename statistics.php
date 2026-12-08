@@ -13,13 +13,11 @@ if ($stats === null) {
 // statistics.php?json=1: fresh numbers for the static pages (front page table, board footers),
 // filled in by js/nichan.js after the page loads, so they don't wait for the next rebuild.
 if (isset($_GET['json'])) {
-	$boards = array();
-	foreach ($stats['boards'] as $uri => $b)
-		$boards[$uri] = array('per_hour' => $b['per_hour'], 'month_posters' => $b['month_posters']);
+	$json = json_encode(nichan_stats_public_payload($stats));
 	// (the numbers themselves are cached for 5 minutes, see nichan_stats())
 	header('Content-Type: application/json; charset=utf-8');
-	header('Cache-Control: private, max-age=60');
-	echo json_encode(array('generated' => $stats['generated'], 'boards' => $boards, 'table' => nichan_stats_speed_table($stats)));
+	header('Cache-Control: public, max-age=60, s-maxage=120');
+	echo $json;
 	exit;
 }
 

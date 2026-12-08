@@ -24,9 +24,9 @@ class Image {
 			}
 		}
 
-		if ($config['thumb_method'] == 'imagick') {
+		if ($config['thumb_method'] == 'imagick' && class_exists('Imagick')) {
 			$classname = 'ImageImagick';
-		} elseif (in_array($config['thumb_method'], array('convert', 'convert+gifsicle', 'gm', 'gm+gifsicle'))) {
+		} elseif (in_array($config['thumb_method'], array('convert', 'convert+gifsicle', 'gm', 'gm+gifsicle', 'imagick'))) {
 			$classname = 'ImageConvert';
 		} else {
 			$classname = 'Image' . strtoupper($this->format);
@@ -57,9 +57,9 @@ class Image {
 			$classname = 'Image' . strtoupper($extension);
 			if (!class_exists($classname))
 				$classname = 'ImagePNG';
-		} elseif ($config['thumb_method'] == 'imagick') {
+		} elseif ($config['thumb_method'] == 'imagick' && class_exists('Imagick')) {
 			$classname = 'ImageImagick';
-		} elseif ($config['thumb_method'] == 'convert') {
+		} elseif ($config['thumb_method'] == 'convert' || $config['thumb_method'] == 'imagick') {
 			$classname = 'ImageConvert';
 		} elseif ($config['thumb_method'] == 'convert+gifsicle') {
 			$classname = 'ImageConvert';
@@ -145,6 +145,7 @@ class ImageBase extends ImageGD {
 		
 		if ($img !== false) {
 			$this->src = $img->src;
+			$this->format = $img->format;
 			$this->from();
 		}
 	}
@@ -164,8 +165,11 @@ class ImageBase extends ImageGD {
 	public function _destroy() {
 		if (method_exists($this, 'destroy'))
 			return $this->destroy();
-		// use default GD functions
-		return imagedestroy($this->image);
+		// PHP 8.0+ uses GdImage objects (imagedestroy is deprecated in PHP 8.5).
+		if (PHP_VERSION_ID < 80000 && is_resource($this->image))
+			return imagedestroy($this->image);
+		$this->image = null;
+		return true;
 	}
 	public function _resize($original, $width, $height) {
 		$this->original = &$original;
@@ -181,13 +185,29 @@ class ImageBase extends ImageGD {
 }
 
 class ImageImagick extends ImageBase {
+	private static function supportsWebp() {
+		static $ok = null;
+		if ($ok === null) {
+			try {
+				$ok = class_exists('Imagick') && !empty(Imagick::queryFormats('WEBP'));
+			} catch (Exception $e) {
+				$ok = false;
+			}
+		}
+		return $ok;
+	}
 	public function init() {
 		$this->image = new Imagick();
 		$this->image->setBackgroundColor(new ImagickPixel('transparent'));
 	}
 	public function from() {
+		global $config;
 		try {
-			$this->image->readImage($this->src);
+			$keep_anim = $this->format == 'gif' && ($config['thumb_ext'] == 'gif' || $config['thumb_ext'] == '') && (int)$config['thumb_keep_animation_frames'] > 1;
+			// Read only the first frame for static thumbnails so animated GIFs/WebPs don't decode every frame into RAM.
+			$this->image->readImage($keep_anim ? $this->src : ($this->src . '[0]'));
+			if (!$keep_anim && method_exists($this->image, 'autoOrient'))
+				$this->image->autoOrient();
 		} catch(ImagickException $e) {
 			// invalid image
 			$this->image = false;
@@ -198,10 +218,34 @@ class ImageImagick extends ImageBase {
 		if ($config['strip_exif']) {
 			$this->image->stripImage();
 		}
+		if (substr($src, -5) === '.webp') {
+			if (self::supportsWebp()) {
+				$this->image->setImageFormat('webp');
+				$this->image->setImageCompressionQuality(80);
+				$this->image->stripImage();
+				$this->image->writeImage($src);
+				@chmod($src, 0664);
+				return;
+			}
+			if (function_exists('imagewebp')) {
+				$this->image->setImageFormat('png');
+				$im = @imagecreatefromstring($this->image->getImageBlob());
+				if ($im) {
+					imagepalettetotruecolor($im);
+					imagealphablending($im, false);
+					imagesavealpha($im, true);
+					if (imagewebp($im, $src, 80)) {
+						@chmod($src, 0664);
+						return;
+					}
+				}
+			}
+		}
 		if (preg_match('/\.gif$/i', $src))
 			$this->image->writeImages($src, true);
 		else
 			$this->image->writeImage($src);
+		@chmod($src, 0664);
 	}
 	public function width() {
 		return $this->image->getImageWidth();
@@ -220,7 +264,8 @@ class ImageImagick extends ImageBase {
 			$this->image->setFormat('gif');
 			
 			$keep_frames = array();
-			for ($i = 0; $i < $this->original->getNumberImages(); $i += floor($this->original->getNumberImages() / $config['thumb_keep_animation_frames']))
+			$step = max(1, (int)floor($this->original->getNumberImages() / max(1, (int)$config['thumb_keep_animation_frames'])));
+			for ($i = 0; $i < $this->original->getNumberImages(); $i += $step)
 				$keep_frames[] = $i;
 			
 			$i = 0;
@@ -241,7 +286,7 @@ class ImageImagick extends ImageBase {
 			}		
 		} else {
 			$this->image = clone $this->original;
-			$this->image->scaleImage($this->width, $this->height, false);
+			$this->image->thumbnailImage($this->width, $this->height, false);
 		}
 	}
 }

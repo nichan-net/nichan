@@ -29,4 +29,5 @@ $config['spam']['hidden_inputs_expire'] = 1080000;
 $config['spam']['unicode'] = false;
 $config['thumb_method'] = 'gd';
 $config['gnu_md5'] = false;
+$config['cache']['enabled'] = 'apcu';
 $config['global_message'] = '';

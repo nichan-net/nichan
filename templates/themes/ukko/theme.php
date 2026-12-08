@@ -20,8 +20,9 @@
 			// the page's script, kept in the theme (templates/themes/ukko/ukko.js); before the page, which
 			// links it with its modification time
 			$js = __DIR__ . '/ukko.js';
-			if (is_file($js) && @md5_file($js) !== @md5_file($settings['uri'] . '/ukko.js'))
-				file_write($settings['uri'] . '/ukko.js', file_get_contents($js));
+			$dst_js = $settings['uri'] . '/ukko.js';
+			if (is_file($js) && (!is_file($dst_js) || @filesize($js) !== @filesize($dst_js) || @filemtime($js) > @filemtime($dst_js)))
+				file_write($dst_js, file_get_contents($js));
 			file_write($settings['uri'] . '/index.html', $ukko->build());
 		}
 	}
@@ -47,7 +48,8 @@
 				if (in_array($_board['uri'], $excluded, true))
 					continue;
 				$titles[$_board['uri']] = $_board['title'];
-				$query .= sprintf("SELECT *, '%s' AS `board` FROM ``posts_%s`` WHERE `thread` IS NULL UNION ALL ", $_board['uri'], $_board['uri']);
+				// Fetch only lightweight ordering columns across all boards; full rows & previews load in batches for the top N.
+				$query .= sprintf("SELECT `id`, `bump`, '%s' AS `board` FROM ``posts_%s`` WHERE `thread` IS NULL UNION ALL ", $_board['uri'], $_board['uri']);
 			}
 			$query = preg_replace('/UNION ALL $/', 'ORDER BY `bump` DESC', $query);
 			$query = $query !== '' ? query($query) : null;
@@ -55,60 +57,59 @@
 
 			$count = 0;
 			$threads = array();
-			while($query && ($post = $query->fetch())) {
+			$top_by_board = array();
+			$limit = (int)$this->settings['thread_limit'];
+			while ($query && ($post = $query->fetch(PDO::FETCH_ASSOC))) {
+				$b_uri = $post['board'];
+				$threads[$b_uri] = isset($threads[$b_uri]) ? $threads[$b_uri] + 1 : 1;
 
-				if(!isset($threads[$post['board']])) {
-					$threads[$post['board']] = 1;
-				} else {
-					$threads[$post['board']] += 1;
-				}
-	
-				if($count < $this->settings['thread_limit']) {				
-					openBoard($post['board']);			
-					$thread = new Thread($post, $mod ? '?/' : $config['root'], $mod);
-
-					$posts = prepare(sprintf("SELECT * FROM ``posts_%s`` WHERE `thread` = :id ORDER BY `id` DESC LIMIT :limit", $post['board']));
-					$posts->bindValue(':id', $post['id']);
-					$posts->bindValue(':limit', ($post['sticky'] ? $config['threads_preview_sticky'] : $config['threads_preview']), PDO::PARAM_INT);
-					$posts->execute() or error(db_error($posts));
-					
-					$num_images = 0;
-					while ($po = $posts->fetch()) {
-						if ($po['files'])
-							$num_images++;
-						
-						$thread->add(new Post($po, $mod ? '?/' : $config['root'], $mod));
-					
-					}
-					if ($posts->rowCount() == ($post['sticky'] ? $config['threads_preview_sticky'] : $config['threads_preview'])) {
-						$ct = prepare(sprintf("SELECT COUNT(`id`) as `num` FROM ``posts_%s`` WHERE `thread` = :thread UNION ALL SELECT COUNT(`id`) FROM ``posts_%s`` WHERE `files` IS NOT NULL AND `thread` = :thread", $post['board'], $post['board']));
-						$ct->bindValue(':thread', $post['id'], PDO::PARAM_INT);
-						$ct->execute() or error(db_error($count));
-						
-						$c = $ct->fetch();
-						$thread->omitted = $c['num'] - ($post['sticky'] ? $config['threads_preview_sticky'] : $config['threads_preview']);
-						
-						$c = $ct->fetch();
-						$thread->omitted_images = $c['num'] - $num_images;
-					}
-
-
-					$thread->posts = array_reverse($thread->posts);
-					$body .= '<h2 class="ukko-board"><a href="' . $config['root'] . $post['board'] . '/">/' . $post['board'] . '/ - ' . utf8tohtml($titles[$post['board']]) . '</a> </h2>';
-					$body .= $thread->build(true);
+				if ($count < $limit) {
+					$top_by_board[$b_uri][] = array('idx' => $count, 'id' => (int)$post['id']);
 				} else {
 					$page = 'index';
-					if(floor($threads[$post['board']] / $config['threads_per_page']) > 0) {
-						$page = floor($threads[$post['board']] / $config['threads_per_page']) + 1;
+					if (floor($threads[$b_uri] / $config['threads_per_page']) > 0) {
+						$page = floor($threads[$b_uri] / $config['threads_per_page']) + 1;
 					}
-					$overflow[] = array('id' => $post['id'], 'board' => $post['board'], 'page' => $page . '.html');
+					$overflow[] = array('id' => $post['id'], 'board' => $b_uri, 'page' => $page . '.html');
 				}
-
 				$count += 1;
 			}
 
+			$rendered = array();
+			foreach ($top_by_board as $b_uri => $items) {
+				openBoard($b_uri);
+				$id_list = array();
+				$idx_by_id = array();
+				foreach ($items as $it) {
+					$id_list[] = $it['id'];
+					$idx_by_id[$it['id']] = $it['idx'];
+				}
+				$ops_q = query(sprintf('SELECT * FROM ``posts_%s`` WHERE `thread` IS NULL AND `id` IN (%s)', $b_uri, implode(',', $id_list))) or error(db_error());
+				$ops = $ops_q->fetchAll(PDO::FETCH_ASSOC);
+				$previews = indexThreadPreviews($ops);
+				foreach ($ops as $op) {
+					$tid = (int)$op['id'];
+					$thread = new Thread($op, $mod ? '?/' : $config['root'], $mod);
+					$replies = $previews[$tid]['replies'];
+					$omitted = $previews[$tid]['omitted'];
+					$num_images = 0;
+					foreach ($replies as $po) {
+						if ($po['num_files'])
+							$num_images += $po['num_files'];
+						$thread->add(new Post($po, $mod ? '?/' : $config['root'], $mod));
+					}
+					if ($omitted) {
+						$thread->omitted = $omitted['post_count'] - ($op['sticky'] ? $config['threads_preview_sticky'] : $config['threads_preview']);
+						$thread->omitted_images = $omitted['image_count'] - $num_images;
+					}
+					$rendered[$idx_by_id[$tid]] = '<h2 class="ukko-board"><a href="' . $config['root'] . $b_uri . '/">/' . $b_uri . '/ - ' . utf8tohtml($titles[$b_uri]) . '</a> </h2>' . $thread->build(true);
+				}
+			}
+			ksort($rendered);
+			$body = implode('', $rendered);
+
 			$body .= '<script> var overflow = ' . json_encode($overflow) . ', ukkoTitles = ' . json_encode($titles, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . ';</script>';
-			$body .= '<script type="text/javascript" src="' . nichan_asset('/' . $this->settings['uri'] . '/ukko.js') . '"></script>';
+			$body .= '<script type="text/javascript" defer src="' . nichan_asset('/' . $this->settings['uri'] . '/ukko.js') . '"></script>';
 
 			return Element('index.html', array(
 				'config' => $config,

@@ -133,12 +133,14 @@ case 'notifications/check':
 		$seen['b:' . $it['board']] = true;
 		$out['boards'][] = nichan_notify_board($it['board'], isset($it['cursor']) ? $it['cursor'] : null, $lang);
 	}
+	$thread_reqs = array();
 	foreach ($lists['threads'] as $it) {
 		if (isset($seen['t:' . $it['board'] . ':' . $it['thread']]))
 			continue;
 		$seen['t:' . $it['board'] . ':' . $it['thread']] = true;
-		$out['threads'][] = nichan_notify_thread($it['board'], $it['thread'], isset($it['cursor']) ? $it['cursor'] : null, $own, $lang);
+		$thread_reqs[] = $it;
 	}
+	$out['threads'] = $thread_reqs ? nichan_notify_threads_batch($thread_reqs, $own, $lang) : array();
 	nichan_api_send(200, $out, 'private, no-store');
 
 case 'translate/languages':
@@ -321,57 +323,84 @@ case 'boards':
 	$tor = nichan_is_tor_request();
 	// the boards in the menu's order, with what the app's post form needs to know about each
 	$ip = $_SERVER['REMOTE_ADDR'];
-	$out = array();
-	foreach (nichan_boards_for(false) as $b) {
-		if (!openBoard($b['uri']))
-			continue;
-		$uri = $b['uri'];
-		$closed = nichan_posting_closed($uri);
-		$geo = nichan_board_geo_mode($uri);
-		$board_lang = nichan_board_language($uri);
-		// flags the author may pick, and the board's own pictures for flags (the site draws them with CSS:
-		// static/flags/custom.css, geo.css); a code not listed is static/flags/<code>.png, a region of Ukraine is ua's
-		$root = $config['root'] . 'static/flags/';
-		$flags = $images = array();
-		if (!empty($config['user_flag']) && $config['user_flags']) {
-			$files = array();
-			foreach (nichan_user_flags($uri, $config['user_flags']) as $f)
-				$files[$f['key']] = $f['file'];
-			foreach ($config['user_flags'] as $code => $name) {
-				$image = !empty($files[$code]) ? $root . $files[$code] : null;
-				$flags[] = array('code' => (string)$code, 'name' => $name, 'image' => $image);
-				if ($image)
-					$images[$code] = $image;
+	$use_apcu = nichan_uses_apcu();
+	$apcu_key = $use_apcu ? Cache::apcuPrefix() . 'api:boards' : null;
+	$base_boards = null;
+	if ($use_apcu) {
+		$hit = false;
+		$cached = apcu_fetch($apcu_key, $hit);
+		if ($hit && is_array($cached))
+			$base_boards = $cached;
+	}
+	if ($base_boards === null) {
+		$base_boards = array();
+		$archive_available = nichan_archive_pages() > 0;
+		foreach (nichan_boards_for(false) as $b) {
+			if (!openBoard($b['uri']))
+				continue;
+			$uri = $b['uri'];
+			$closed = nichan_posting_closed($uri);
+			$geo = nichan_board_geo_mode($uri);
+			$board_lang = nichan_board_language($uri);
+			// flags the author may pick, and the board's own pictures for flags (the site draws them with CSS:
+			// static/flags/custom.css, geo.css); a code not listed is static/flags/<code>.png, a region of Ukraine is ua's
+			$root = $config['root'] . 'static/flags/';
+			$flags = $images = array();
+			if (!empty($config['user_flag']) && $config['user_flags']) {
+				$files = array();
+				foreach (nichan_user_flags($uri, $config['user_flags']) as $f)
+					$files[$f['key']] = $f['file'];
+				foreach ($config['user_flags'] as $code => $name) {
+					$image = !empty($files[$code]) ? $root . $files[$code] : null;
+					$flags[] = array('code' => (string)$code, 'name' => $name, 'image' => $image);
+					if ($image)
+						$images[$code] = $image;
+				}
 			}
+			foreach (nichan_board_geo_flags($uri) as $code => $file)
+				if (preg_match('/^[a-z0-9-]+$/', $code) && preg_match('/^[a-z0-9_\/.?=-]+$/i', $file))
+					$images[$code] = $root . $file;
+			$base_boards[] = array(
+				'uri' => $uri,
+				'title' => $b['title'],
+				'subtitle' => isset($b['subtitle']) && $b['subtitle'] !== '' ? $b['subtitle'] : null,
+				'lang' => $board_lang,
+				'closed' => $closed ? nichan_posting_closed_message($closed, $board_lang) : null,
+				'captcha' => null,
+				'anonymous' => (string)$config['anonymous'],
+				'name_field' => empty($config['field_disable_name']),
+				'max_files' => (int)$config['max_images'],
+				'max_filesize' => (int)$config['max_filesize'],
+				'filesize_per' => $config['multiimage_method'] === 'each' ? 'file' : 'post',
+				'file_types' => array_values(array_unique(array_merge((array)$config['allowed_ext'], (array)$config['allowed_ext_files']))),
+				'max_body' => (int)$config['max_body'],
+				'op_file_required' => (bool)$config['force_image_op'],
+				'op_body_required' => (bool)($config['force_body_op'] || $config['force_body']),
+				'bump_limit' => (int)$config['reply_limit'],
+				'threads_per_page' => (int)$config['threads_per_page'],
+				'pages' => (int)$config['max_pages'],
+				'flags' => $flags ? $flags : null,
+				'flag_images' => $images,
+				'geo' => $geo ? array('mode' => $geo == 2 ? 'detailed' : 'country', 'optional' => !nichan_board_geo_required($uri)) : null,
+				'fate' => nichan_board_fate_on($uri),
+				'archiveAvailable' => $archive_available,
+			);
 		}
-		foreach (nichan_board_geo_flags($uri) as $code => $file)
-			if (preg_match('/^[a-z0-9-]+$/', $code) && preg_match('/^[a-z0-9_\/.?=-]+$/i', $file))
-				$images[$code] = $root . $file;
-		$out[] = array(
-			'uri' => $uri,
-			'title' => $b['title'],
-			'subtitle' => isset($b['subtitle']) && $b['subtitle'] !== '' ? $b['subtitle'] : null,
-			'lang' => $board_lang,
-			'closed' => $closed ? nichan_posting_closed_message($closed, $board_lang) : null,
-			'captcha' => nichan_captcha_type_for($uri, $ip) ?: null,
-			'anonymous' => (string)$config['anonymous'],
-			'name_field' => empty($config['field_disable_name']),
-			'max_files' => $tor ? 0 : (int)$config['max_images'],
-			'max_filesize' => (int)$config['max_filesize'],
-			'filesize_per' => $config['multiimage_method'] === 'each' ? 'file' : 'post',
-			'file_types' => array_values(array_unique(array_merge((array)$config['allowed_ext'], (array)$config['allowed_ext_files']))),
-			'max_body' => (int)$config['max_body'],
-			'op_file_required' => !$tor && $config['force_image_op'],
-			'op_body_required' => (bool)($config['force_body_op'] || $config['force_body']),
-			'bump_limit' => (int)$config['reply_limit'],
-			'threads_per_page' => (int)$config['threads_per_page'],
-			'pages' => (int)$config['max_pages'],
-			'flags' => $flags ? $flags : null,
-			'flag_images' => (object)$images,
-			'geo' => $geo ? array('mode' => $geo == 2 ? 'detailed' : 'country', 'optional' => !nichan_board_geo_required($uri)) : null,
-			'fate' => nichan_board_fate_on($uri),
-			'archiveAvailable' => nichan_archive_pages() > 0,
-		);
+		if ($use_apcu)
+			apcu_store($apcu_key, $base_boards, 30);
+	}
+	$out = array();
+	$public_boards = array_flip(nichan_public_board_uris());
+	foreach ($base_boards as $entry) {
+		if (!isset($public_boards[$entry['uri']]))
+			continue;
+		$entry['captcha'] = nichan_captcha_type_for($entry['uri'], $ip) ?: null;
+		if ($tor) {
+			$entry['max_files'] = 0;
+			$entry['op_file_required'] = false;
+		}
+		$entry['flag_images'] = (object)$entry['flag_images'];
+		$out[] = $entry;
 	}
 	// the captcha may depend on the visitor's country: not for shared caches
 	nichan_api_send(200, array('api' => 1, 'site' => array('name' => substr($lang, 0, 2) === 'en' ? $config['nichan_site']['name_en'] : $config['nichan_site']['name'],
@@ -391,9 +420,8 @@ case 'thread/new':
 	// answer's validator comes from that file and the query: an unchanged thread is answered 304 without reading it.
 	$etag = $modified = null;
 	$json_file = $board['dir'] . $config['dir']['res'] . $thread . '.json';
-	if (is_file($json_file) && ($json_md5 = md5_file($json_file)) !== false) {
-		$modified = filemtime($json_file);
-		$etag = nichan_api_etag(implode('|', array('thread/new', $board['uri'], $thread, $after, $json_md5, implode(',', $op))));
+	if (is_file($json_file) && ($modified = @filemtime($json_file)) !== false && ($json_size = @filesize($json_file)) !== false) {
+		$etag = nichan_api_etag(implode('|', array('thread/new', $board['uri'], $thread, $after, $modified . ':' . $json_size, implode(',', $op))));
 		nichan_api_not_modified($etag, $modified);
 	}
 	$limit = 250;

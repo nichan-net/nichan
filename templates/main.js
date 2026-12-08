@@ -381,16 +381,36 @@ var RecaptchaOptions = {
 	theme : 'clean'
 };
 
-onready_callbacks = [];
+var onready_callbacks = [];
+var onready_done = false;
 function onready(fnc) {
-	onready_callbacks.push(fnc);
+	if (onready_done) {
+		try {
+			fnc();
+		} catch (e) {
+			if (window.console) console.error(e);
+		}
+	} else {
+		onready_callbacks.push(fnc);
+	}
 }
 
-// nichan: each on its own, so that one failing does not keep the others (the local time of posts...) from running
+// nichan: wait until deferred scripts finish before running onready(), and isolate each callback
 function ready() {
-	for (var i = 0; i < onready_callbacks.length; i++) {
+	if (document.readyState === 'loading') {
+		if (!ready._scheduled) {
+			ready._scheduled = true;
+			document.addEventListener('DOMContentLoaded', ready);
+		}
+		return;
+	}
+	if (onready_done) return;
+	onready_done = true;
+	var q = onready_callbacks;
+	onready_callbacks = [];
+	for (var i = 0; i < q.length; i++) {
 		try {
-			onready_callbacks[i]();
+			q[i]();
 		} catch (e) {
 			if (window.console) console.error(e);
 		}

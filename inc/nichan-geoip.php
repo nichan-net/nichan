@@ -22,6 +22,10 @@ function nichan_geoip_city_file() {
 // The database's record of the address (array), or null.
 function nichan_geoip_record($ip) {
 	static $reader = null;
+	static $cache = array();
+	$ip = (string)$ip;
+	if (array_key_exists($ip, $cache))
+		return $cache[$ip];
 	if ($reader === null) {
 		$file = is_file(nichan_geoip_city_file()) ? nichan_geoip_city_file() : nichan_geoip_file();
 		if (!is_file($file))
@@ -42,9 +46,12 @@ function nichan_geoip_record($ip) {
 	try {
 		$rec = $reader->get($ip);
 	} catch (Exception $e) {
-		return null;
+		$rec = null;
 	}
-	return is_array($rec) ? $rec : null;
+	$result = is_array($rec) ? $rec : null;
+	if (count($cache) >= 500)
+		$cache = array();
+	return $cache[$ip] = $result;
 }
 
 // array('ua', 'Україна') or null. $lang: 'uk' or 'en' for the country name.

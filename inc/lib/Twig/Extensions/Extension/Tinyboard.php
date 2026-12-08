@@ -57,6 +57,7 @@ class Twig_Extensions_Extension_Tinyboard extends Twig_Extension
 			new Twig_SimpleFunction('nichan_language', 'nichan_language'),
 			new Twig_SimpleFunction('nichan_t', 'nichan_template_message', array('needs_context' => true)),
 			new Twig_SimpleFunction('nichan_asset', 'nichan_asset'),
+			new Twig_SimpleFunction('nichan_bundle', 'nichan_bundle'),
 			new Twig_SimpleFunction('nichan_stickers', 'nichan_stickers'),
 			new Twig_SimpleFunction('nichan_is_sticker', 'nichan_is_sticker'),
 			new Twig_SimpleFunction('nichan_media_url', 'nichan_media_url'),

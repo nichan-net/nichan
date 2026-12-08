@@ -1069,7 +1069,7 @@
 	$config['additional_javascript'][] = 'js/jquery.min.js';
 	$config['additional_javascript'][] = 'js/inline-expanding.js';
 	$config['additional_javascript'][] = 'js/local-time.js';
-	$config['additional_javascript'][] = 'js/jquery-ui.custom.min.js';
+//	$config['additional_javascript'][] = 'js/jquery-ui.custom.min.js'; // unused (quick-reply.js is disabled; nichan.js uses native pointer events)
 //	$config['additional_javascript'][] = 'js/quick-reply.js';
 	// ajax-post-controls.js and quick-post-controls.js (delete / report forms) are replaced by the post menu in js/nichan.js
     $config['additional_javascript'][] = 'js/ajax.js';
@@ -1132,7 +1132,7 @@
 	// nichan: off — video links in the text get a player from js/nichan.js; the embeds of old posts still show
 	// (embed_html() accepts only plain links). A posted "embed" field was a stored XSS through the (.*) patterns.
 	$config['enable_embedding'] = false;
-	$config['additional_javascript'][] = 'js/youtube.js';
+	// js/youtube.js is unused while enable_embedding is false (embeds are handled by header.html + js/nichan.js).
 
 	// Custom embedding (YouTube, vimeo, etc.)
 	// It's very important that you match the entire input (with ^ and $) or things will not work correctly.

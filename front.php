@@ -16,10 +16,27 @@ try {
 		$until = is_file($deadline) ? (int)file_get_contents($deadline) : null;
 	}
 	$ttl = $until !== null ? max(0, min(86400, $until - time())) : 86400;
-	header('Content-Type: text/html; charset=utf-8');
-	header('Cache-Control: public, max-age=0, s-maxage=' . $ttl . ', must-revalidate');
 	$classic = basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)) === 'recent-classic.html';
-	readfile(__DIR__ . ($classic ? '/recent-classic.html' : '/recent.html'));
+	$file = __DIR__ . ($classic ? '/recent-classic.html' : '/recent.html');
+	header('Content-Type: text/html; charset=utf-8');
+	header('Cache-Control: public, max-age=0, s-maxage=' . $ttl . ', stale-while-revalidate=30, stale-if-error=3600');
+	$mtime = @filemtime($file);
+	$size = @filesize($file);
+	if ($mtime !== false && $size !== false) {
+		$etag = '"' . dechex($size) . '-' . dechex($mtime) . '"';
+		header('ETag: ' . $etag);
+		header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
+		$inm = isset($_SERVER['HTTP_IF_NONE_MATCH']) ? trim($_SERVER['HTTP_IF_NONE_MATCH']) : '';
+		if ($inm !== '' && ($inm === $etag || $inm === 'W/' . $etag)) {
+			http_response_code(304);
+			return;
+		}
+		if ($inm === '' && !empty($_SERVER['HTTP_IF_MODIFIED_SINCE']) && ($ims = @strtotime($_SERVER['HTTP_IF_MODIFIED_SINCE'])) !== false && $ims >= $mtime) {
+			http_response_code(304);
+			return;
+		}
+	}
+	readfile($file);
 } finally {
 	fclose($lock);
 }

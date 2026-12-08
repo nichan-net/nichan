@@ -55,6 +55,16 @@ function nichan_hamming($a, $b) {
 	return $d;
 }
 
+// Cached list of dHash bans for the current request.
+function nichan_banned_dhashes() {
+	static $rows = null;
+	if ($rows === null) {
+		$query = query('SELECT * FROM ``nichan_banned_files`` WHERE `dhash` IS NOT NULL') or error(db_error());
+		$rows = $query->fetchAll(PDO::FETCH_ASSOC);
+	}
+	return $rows;
+}
+
 // The ban that matches a file (exact MD5 first, then a similar picture), or null.
 function nichan_banned_file_match($md5, $dhash) {
 	$query = prepare('SELECT * FROM ``nichan_banned_files`` WHERE `md5` = :md5');
@@ -64,8 +74,7 @@ function nichan_banned_file_match($md5, $dhash) {
 		return $row;
 	if ($dhash === null)
 		return null;
-	$query = query('SELECT * FROM ``nichan_banned_files`` WHERE `dhash` IS NOT NULL') or error(db_error());
-	foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+	foreach (nichan_banned_dhashes() as $row) {
 		if (nichan_hamming($row['dhash'], $dhash) <= NICHAN_DHASH_DISTANCE)
 			return $row;
 	}
@@ -77,9 +86,25 @@ function nichan_check_banned_upload(array $post) {
 	global $config;
 	if (empty($post['files']))
 		return;
+	$dhash_bans = null;
 	foreach ($post['files'] as $file) {
-		$dhash = !empty($file['is_an_image']) ? nichan_dhash($file['tmp_name']) : null;
-		$ban = nichan_banned_file_match($file['hash'], $dhash);
+		// Exact MD5 check first: avoids decoding large images into GD when exact match hits or no dHash bans exist.
+		$ban = nichan_banned_file_match($file['hash'], null);
+		if (!$ban && !empty($file['is_an_image'])) {
+			if ($dhash_bans === null)
+				$dhash_bans = nichan_banned_dhashes();
+			if ($dhash_bans) {
+				$dhash = nichan_dhash($file['tmp_name']);
+				if ($dhash !== null) {
+					foreach ($dhash_bans as $row) {
+						if (nichan_hamming($row['dhash'], $dhash) <= NICHAN_DHASH_DISTANCE) {
+							$ban = $row;
+							break;
+						}
+					}
+				}
+			}
+		}
 		if (!$ban)
 			continue;
 		$query = prepare('UPDATE ``nichan_banned_files`` SET `hits` = `hits` + 1, `last_hit` = :t WHERE `id` = :id');

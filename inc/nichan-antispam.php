@@ -42,6 +42,10 @@ function nichan_word_filters() {
 
 // The PCRE pattern of a filter, or null if its regex doesn't compile.
 function nichan_word_filter_regex(array $f) {
+	static $compiled = array();
+	$key = (!empty($f['is_regex']) ? 'r' : (!empty($f['whole_word']) ? 'w' : 'p')) . ':' . $f['pattern'];
+	if (array_key_exists($key, $compiled))
+		return $compiled[$key];
 	if (!empty($f['is_regex'])) {
 		$p = $f['pattern'];
 		if (preg_match('~^/(.*)/[a-z]*$~s', $p, $m))
@@ -52,7 +56,7 @@ function nichan_word_filter_regex(array $f) {
 	} else {
 		$re = '~' . preg_quote($f['pattern'], '~') . '~iu';
 	}
-	return @preg_match($re, '') === false ? null : $re;
+	return $compiled[$key] = (@preg_match($re, '') === false ? null : $re);
 }
 
 function nichan_word_filter_hit($id) {

@@ -168,8 +168,12 @@ function nichan_notify_fail_item(array $item, $code, $message) {
 
 // the highest post number of the board now: everything up to it is written, so it is what this check sees
 function nichan_notify_snapshot($uri) {
-	$query = query(sprintf('SELECT MAX(`id`) FROM ``posts_%s``', $uri)) or error(db_error());
-	return (int)$query->fetchColumn();
+	static $tops = array();
+	if (!isset($tops[$uri])) {
+		$query = query(sprintf('SELECT MAX(`id`) FROM ``posts_%s``', $uri)) or error(db_error());
+		$tops[$uri] = (int)$query->fetchColumn();
+	}
+	return $tops[$uri];
 }
 
 function nichan_notify_board($uri, $cursor, $lang) {
@@ -182,6 +186,8 @@ function nichan_notify_board($uri, $cursor, $lang) {
 		return $item + array('cursor' => nichan_notify_cursor($uri, 0, $top)) + $empty;
 	if (($after = nichan_notify_cursor_id($uri, 0, $cursor)) === false)
 		return nichan_notify_fail_item($item, 'cursor_invalid', nichan_t('The cursor is not valid. Start again with "cursor": null.', $lang));
+	if ($after >= $top)
+		return $item + array('cursor' => nichan_notify_cursor($uri, 0, $after)) + $empty;
 	$query = prepare(sprintf('SELECT COUNT(*) AS `n`, MIN(`id`) AS `first`, MAX(`id`) AS `last` FROM ``posts_%s``
 		WHERE `thread` IS NULL AND `id` > :after AND `id` <= :top', $uri));
 	$query->bindValue(':after', $after, PDO::PARAM_INT);
@@ -200,45 +206,7 @@ function nichan_notify_board($uri, $cursor, $lang) {
 		'preview' => $first ? nichan_notify_preview($uri, $first['subject'], $first['body_nomarkup']) : null);
 }
 
-function nichan_notify_thread($uri, $thread, $cursor, array $own, $lang) {
-	$item = array('board' => $uri, 'thread' => $thread);
-	if (!nichan_notify_board_ok($uri))
-		return nichan_notify_fail_item($item, 'board_not_found', nichan_t('No such board.', $lang));
-	$empty = array('newReplies' => 0, 'firstNewPost' => null, 'lastNewPost' => null, 'repliesToMe' => 0, 'firstReplyToMe' => null,
-		'preview' => null, 'replyToMePreview' => null);
-	$after = null;
-	if ($cursor !== null && ($after = nichan_notify_cursor_id($uri, $thread, $cursor)) === false)
-		return nichan_notify_fail_item($item, 'cursor_invalid', nichan_t('The cursor is not valid. Start again with "cursor": null.', $lang));
-	$top = nichan_notify_snapshot($uri);
-	$query = prepare(sprintf('SELECT `id`, `locked` FROM ``posts_%s`` WHERE `id` = :id AND `thread` IS NULL', $uri));
-	$query->bindValue(':id', $thread, PDO::PARAM_INT);
-	$query->execute() or error(db_error($query));
-	if (!($op = $query->fetch(PDO::FETCH_ASSOC)))
-		// deleted, or never was: the site doesn't tell these apart (the cursor stays as it was)
-		return $item + array('cursor' => $cursor, 'state' => 'unavailable', 'locked' => null) + $empty;
-	$item += array('cursor' => null, 'state' => nichan_archived($uri, $thread) ? 'archived' : 'active', 'locked' => (bool)$op['locked']);
-
-	if ($after === null) {
-		// the starting point: the thread's last post now
-		$query = prepare(sprintf('SELECT MAX(`id`) FROM ``posts_%s`` WHERE `thread` = :t AND `id` <= :top', $uri));
-		$query->bindValue(':t', $thread, PDO::PARAM_INT);
-		$query->bindValue(':top', $top, PDO::PARAM_INT);
-		$query->execute() or error(db_error($query));
-		$item['cursor'] = nichan_notify_cursor($uri, $thread, max($thread, (int)$query->fetchColumn()));
-		return $item + $empty;
-	}
-
-	$query = prepare(sprintf('SELECT COUNT(*) AS `n`, MAX(`id`) AS `last` FROM ``posts_%s`` WHERE `thread` = :t AND `id` > :after AND `id` <= :top', $uri));
-	$query->bindValue(':t', $thread, PDO::PARAM_INT);
-	$query->bindValue(':after', $after, PDO::PARAM_INT);
-	$query->bindValue(':top', $top, PDO::PARAM_INT);
-	$query->execute() or error(db_error($query));
-	$all = $query->fetch(PDO::FETCH_ASSOC);
-	// the cursor moves to the thread's last post seen, so an unchanged thread keeps its cursor
-	$item['cursor'] = nichan_notify_cursor($uri, $thread, max($after, (int)$all['last']));
-	if (!(int)$all['n'])
-		return $item + $empty;
-
+function nichan_notify_thread_replies($uri, $thread, $after, $top, array $all, array $item, array $empty, array $own) {
 	// only the new replies are read (and of them at most NICHAN_NOTIFY_READ, oldest first; more are counted)
 	$query = prepare(sprintf('SELECT `id`, `subject`, `body_nomarkup` FROM ``posts_%s`` WHERE `thread` = :t AND `id` > :after AND `id` <= :top
 		ORDER BY `id` LIMIT ' . NICHAN_NOTIFY_READ, $uri));
@@ -272,6 +240,104 @@ function nichan_notify_thread($uri, $thread, $cursor, array $own, $lang) {
 		'repliesToMe' => $to_me, 'firstReplyToMe' => $first_me ? (int)$first_me['id'] : null,
 		'preview' => nichan_notify_preview($uri, $first['subject'], $first['body_nomarkup']),
 		'replyToMePreview' => $first_me ? nichan_notify_preview($uri, $first_me['subject'], $first_me['body_nomarkup']) : null);
+}
+
+// Batched thread checks grouped by board: avoids N+1 queries when the app polls up to 50 threads every 5 seconds.
+function nichan_notify_threads_batch(array $requests, array $own, $lang) {
+	$empty = array('newReplies' => 0, 'firstNewPost' => null, 'lastNewPost' => null, 'repliesToMe' => 0, 'firstReplyToMe' => null,
+		'preview' => null, 'replyToMePreview' => null);
+	$results = array();
+	$by_board = array();
+	foreach ($requests as $idx => $req) {
+		$uri = $req['board'];
+		$thread = (int)$req['thread'];
+		$cursor = isset($req['cursor']) ? $req['cursor'] : null;
+		$item = array('board' => $uri, 'thread' => $thread);
+		if (!nichan_notify_board_ok($uri)) {
+			$results[$idx] = nichan_notify_fail_item($item, 'board_not_found', nichan_t('No such board.', $lang));
+			continue;
+		}
+		$after = null;
+		if ($cursor !== null && ($after = nichan_notify_cursor_id($uri, $thread, $cursor)) === false) {
+			$results[$idx] = nichan_notify_fail_item($item, 'cursor_invalid', nichan_t('The cursor is not valid. Start again with "cursor": null.', $lang));
+			continue;
+		}
+		$by_board[$uri][] = array('idx' => $idx, 'thread' => $thread, 'cursor' => $cursor, 'after' => $after);
+	}
+
+	foreach ($by_board as $uri => $entries) {
+		$top = nichan_notify_snapshot($uri);
+		$ids = array();
+		foreach ($entries as $e)
+			$ids[] = $e['thread'];
+		$ops = array();
+		$q = query(sprintf('SELECT `id`, `locked` FROM ``posts_%s`` WHERE `thread` IS NULL AND `id` IN (%s)',
+			$uri, implode(',', $ids))) or error(db_error());
+		foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $op)
+			$ops[(int)$op['id']] = $op;
+
+		$need_init = array();
+		$need_count = array();
+		foreach ($entries as $e) {
+			$idx = $e['idx'];
+			$tid = $e['thread'];
+			$item = array('board' => $uri, 'thread' => $tid);
+			if (!isset($ops[$tid])) {
+				$results[$idx] = $item + array('cursor' => $e['cursor'], 'state' => 'unavailable', 'locked' => null) + $empty;
+				continue;
+			}
+			$item += array('cursor' => null, 'state' => nichan_archived($uri, $tid) ? 'archived' : 'active', 'locked' => (bool)$ops[$tid]['locked']);
+			$e['item'] = $item;
+			if ($e['after'] === null) {
+				$need_init[$tid] = $e;
+			} elseif ($e['after'] >= $top) {
+				$item['cursor'] = nichan_notify_cursor($uri, $tid, $e['after']);
+				$results[$idx] = $item + $empty;
+			} else {
+				$need_count[$tid] = $e;
+			}
+		}
+
+		if ($need_init) {
+			$init_last = array();
+			$q = query(sprintf('SELECT `thread`, MAX(`id`) AS `last` FROM ``posts_%s`` WHERE `thread` IN (%s) AND `id` <= %d GROUP BY `thread`',
+				$uri, implode(',', array_keys($need_init)), $top)) or error(db_error());
+			foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r)
+				$init_last[(int)$r['thread']] = (int)$r['last'];
+			foreach ($need_init as $tid => $e) {
+				$e['item']['cursor'] = nichan_notify_cursor($uri, $tid, max($tid, isset($init_last[$tid]) ? $init_last[$tid] : 0));
+				$results[$e['idx']] = $e['item'] + $empty;
+			}
+		}
+
+		if ($need_count) {
+			$conds = array();
+			foreach ($need_count as $tid => $e)
+				$conds[] = sprintf('(`thread` = %d AND `id` > %d)', $tid, $e['after']);
+			$counts = array();
+			$q = query(sprintf('SELECT `thread`, COUNT(*) AS `n`, MAX(`id`) AS `last` FROM ``posts_%s`` WHERE `id` <= %d AND (%s) GROUP BY `thread`',
+				$uri, $top, implode(' OR ', $conds))) or error(db_error());
+			foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r)
+				$counts[(int)$r['thread']] = $r;
+			foreach ($need_count as $tid => $e) {
+				$all = isset($counts[$tid]) ? $counts[$tid] : array('n' => 0, 'last' => 0);
+				$e['item']['cursor'] = nichan_notify_cursor($uri, $tid, max($e['after'], (int)$all['last']));
+				if (!(int)$all['n']) {
+					$results[$e['idx']] = $e['item'] + $empty;
+					continue;
+				}
+				$results[$e['idx']] = nichan_notify_thread_replies($uri, $tid, $e['after'], $top, $all, $e['item'], $empty, $own);
+			}
+		}
+	}
+
+	ksort($results);
+	return array_values($results);
+}
+
+function nichan_notify_thread($uri, $thread, $cursor, array $own, $lang) {
+	$res = nichan_notify_threads_batch(array(array('board' => $uri, 'thread' => (int)$thread, 'cursor' => $cursor)), $own, $lang);
+	return $res[0];
 }
 
 // a board this visitor may read (hidden boards are not found, as everywhere in the API)

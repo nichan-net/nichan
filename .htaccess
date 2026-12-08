@@ -15,10 +15,10 @@ RewriteRule ^static/errors/(500|502|503|504|508)\.html$ tmp/server-error-$1.html
 
 # Only an existing, content-addressed copy of public JS/CSS receives immutable caching.
 # END permits this internal read while keeping direct requests to tmp/ forbidden.
-RewriteCond %{REQUEST_FILENAME}?%{QUERY_STRING} ^(.+)/(?:js|stylesheets)/[^?]+\?v=([a-f0-9]{64})$
+RewriteCond %{REQUEST_FILENAME}?%{QUERY_STRING} ^(.+)/(?:(?:js|stylesheets)/[^?]+|main\.js)\?v=([a-f0-9]{64})$
 RewriteCond %1/tmp/nichan-assets/%2.$1 -f
 RewriteCond %{QUERY_STRING} ^v=([a-f0-9]{64})$
-RewriteRule ^(?:js|stylesheets)/.+\.(js|css)$ tmp/nichan-assets/%1.$1 [END]
+RewriteRule ^(?:(?:js|stylesheets)/.+|main)\.(js|css)$ tmp/nichan-assets/%1.$1 [END]
 
 <FilesMatch "^[a-f0-9]{64}\.(js|css)$">
 	<IfModule mod_headers.c>
@@ -69,6 +69,8 @@ RewriteRule ^api/v1/([a-z]+(/[a-z]+)?)/?$ api.php?route=$1 [QSA,L]
 # The app's update manifest (/app/latest.json) is never kept by Cloudflare or anyone else: a new version is seen at once
 # (Cache-Control below)
 RewriteRule ^app/latest\.json$ - [E=NICHAN_NO_STORE:1]
+# Uploaded board files and thumbnails have content/timestamp names and never change in place.
+RewriteRule ^[a-z0-9_]+/(?:src|thumb)/.+\.(?:jpe?g|png|gif|webp|webm|mp4|bmp|svg)$ - [E=NICHAN_IMMUTABLE_MEDIA:1]
 
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
@@ -110,9 +112,19 @@ RewriteRule ^(.*)$ 404.php [L]
 # of the site (its bot check, sent with "no-store") is never kept and shown to everybody.
 <FilesMatch "\.(html|json|xml|rss)$">
 	<IfModule mod_headers.c>
-		Header set Cache-Control "public, max-age=0, s-maxage=86400"
+		Header set Cache-Control "public, max-age=0, s-maxage=86400, stale-while-revalidate=30, stale-if-error=3600"
 		Header set Cache-Control "no-store" env=NICHAN_NO_STORE
 		Header unset Expires env=NICHAN_NO_STORE
+	</IfModule>
+</FilesMatch>
+<FilesMatch "^statistics\.json$">
+	<IfModule mod_headers.c>
+		Header set Cache-Control "public, max-age=60, s-maxage=300, stale-while-revalidate=60, stale-if-error=3600"
+	</IfModule>
+</FilesMatch>
+<FilesMatch "\.(?:jpe?g|png|gif|webp|webm|mp4|bmp|svg)$">
+	<IfModule mod_headers.c>
+		Header set Cache-Control "public, max-age=31536000, immutable" env=NICHAN_IMMUTABLE_MEDIA
 	</IfModule>
 </FilesMatch>
 <FilesMatch "^server-error-(500|502|503|504|508)\.html$">
@@ -133,11 +145,26 @@ FileETag MTime Size
 # Web app manifest (install to the home screen)
 AddType application/manifest+json .webmanifest
 
-# Closing/opening posting only rewrites these files, so browsers must always recheck them;
-# the same for the site's own scripts and styles, which change with every update of the site,
-# for the flag pictures of the boards (custom.css, geo.css: rewritten from mod.php), and for the web app's worker
-# and manifest.
-<FilesMatch "^(posting-status\.css|site-status\.js|custom\.css|geo\.css|nichan\.js|nichan-dm\.js|nichan\.css|main\.js|sw\.js|manifest\.webmanifest)$">
+# Status and flag files are purged from Cloudflare immediately whenever changed in mod.php, so Cloudflare
+# can serve them from edge cache (HIT) instead of revalidating with the origin on every render.
+<FilesMatch "^(posting-status\.css|site-status\.js)$">
+	<IfModule mod_expires.c>
+		ExpiresActive Off
+	</IfModule>
+	<IfModule mod_headers.c>
+		Header set Cache-Control "public, max-age=0, s-maxage=86400, stale-while-revalidate=30, stale-if-error=3600"
+	</IfModule>
+</FilesMatch>
+<FilesMatch "^(custom\.css|geo\.css)$">
+	<IfModule mod_expires.c>
+		ExpiresActive Off
+	</IfModule>
+	<IfModule mod_headers.c>
+		Header set Cache-Control "public, max-age=300, s-maxage=86400, stale-while-revalidate=3600"
+	</IfModule>
+</FilesMatch>
+# Bare unversioned URLs (old pages) and PWA files always revalidate.
+<FilesMatch "^(nichan\.js|nichan-dm\.js|nichan\.css|main\.js|sw\.js|manifest\.webmanifest)$">
 	<IfModule mod_expires.c>
 		ExpiresActive Off
 	</IfModule>

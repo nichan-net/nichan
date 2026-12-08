@@ -201,8 +201,12 @@ function nichan_archive_build_page($uri) {
 	global $config, $board;
 	$lang = nichan_language();
 	$query = prepare(sprintf('SELECT `p`.`id`, `p`.`subject`, `p`.`body_nomarkup`, `p`.`time`, `a`.`time` AS `archived`,
-		(SELECT COUNT(*) FROM ``posts_%s`` WHERE `thread` = `p`.`id`) AS `replies`
-		FROM ``nichan_archive`` AS `a` JOIN ``posts_%s`` AS `p` ON `p`.`id` = `a`.`thread` AND `p`.`thread` IS NULL
+		COALESCE(`r`.`replies`, 0) AS `replies`
+		FROM ``nichan_archive`` AS `a`
+		JOIN ``posts_%s`` AS `p` ON `p`.`id` = `a`.`thread` AND `p`.`thread` IS NULL
+		LEFT JOIN (
+			SELECT `thread`, COUNT(*) AS `replies` FROM ``posts_%s`` WHERE `thread` IS NOT NULL GROUP BY `thread`
+		) AS `r` ON `r`.`thread` = `p`.`id`
 		WHERE `a`.`board` = :b ORDER BY `a`.`time` DESC, `p`.`bump` DESC', $uri, $uri));
 	$query->bindValue(':b', $uri);
 	$query->execute() or error(db_error($query));

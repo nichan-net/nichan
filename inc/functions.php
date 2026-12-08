@@ -635,7 +635,12 @@ function openBoard($uri) {
 function getBoardInfo($uri) {
 	global $config;
 
+	if (isset($GLOBALS['_nichan_board_info_cache']) && array_key_exists($uri, $GLOBALS['_nichan_board_info_cache'])) {
+		return $GLOBALS['_nichan_board_info_cache'][$uri];
+	}
+
 	if ($config['cache']['enabled'] && ($board = cache::get('board_' . $uri))) {
+		$GLOBALS['_nichan_board_info_cache'][$uri] = $board;
 		return $board;
 	}
 
@@ -646,9 +651,11 @@ function getBoardInfo($uri) {
 	if ($board = $query->fetch(PDO::FETCH_ASSOC)) {
 		if ($config['cache']['enabled'])
 			cache::set('board_' . $uri, $board);
+		$GLOBALS['_nichan_board_info_cache'][$uri] = $board;
 		return $board;
 	}
 
+	$GLOBALS['_nichan_board_info_cache'][$uri] = false;
 	return false;
 }
 
@@ -710,29 +717,44 @@ function file_write($path, $data, $simple = false, $skip_purge = false) {
 		}
 	}
 
-	if (!$fp = fopen($path, $simple ? 'w' : 'c'))
-		error('Unable to open file for writing: ' . $path);
-
-	// File locking
-	if (!$simple && !flock($fp, LOCK_EX)) {
-		error('Unable to lock file: ' . $path);
+	$bytes = strlen($data);
+	$dir = dirname($path);
+	$mode = is_file($path) ? fileperms($path) & 0777 : (0666 & ~umask());
+	$tmp = @tempnam($dir === '' ? '.' : $dir, '.nichan-write-');
+	if ($tmp !== false) {
+		$written = @file_put_contents($tmp, $data);
+		if ($written === $bytes && @chmod($tmp, $mode) && @rename($tmp, $path)) {
+			// Atomically published: web server readers never observe a truncated file.
+		} else {
+			@unlink($tmp);
+			$tmp = false;
+		}
 	}
+	if ($tmp === false) {
+		if (!$fp = fopen($path, $simple ? 'w' : 'c'))
+			error('Unable to open file for writing: ' . $path);
 
-	// Truncate file
-	if (!$simple && !ftruncate($fp, 0))
-		error('Unable to truncate file: ' . $path);
+		// File locking
+		if (!$simple && !flock($fp, LOCK_EX)) {
+			error('Unable to lock file: ' . $path);
+		}
 
-	// Write data
-	if (($bytes = fwrite($fp, $data)) === false)
-		error('Unable to write to file: ' . $path);
+		// Truncate file
+		if (!$simple && !ftruncate($fp, 0))
+			error('Unable to truncate file: ' . $path);
 
-	// Unlock
-	if (!$simple)
-		flock($fp, LOCK_UN);
+		// Write data
+		if (fwrite($fp, $data) !== $bytes)
+			error('Unable to write to file: ' . $path);
 
-	// Close
-	if (!fclose($fp))
-		error('Unable to close file: ' . $path);
+		// Unlock
+		if (!$simple)
+			flock($fp, LOCK_UN);
+
+		// Close
+		if (!fclose($fp))
+			error('Unable to close file: ' . $path);
+	}
 
 	/**
 	 * Create gzipped file.
@@ -1500,7 +1522,7 @@ function indexThreadPreviews(array $threads) {
 		$query = query(sprintf('SELECT `thread`, COUNT(*) AS post_count, SUM(`num_files`) AS image_count, MAX(`id`) AS last_id FROM ``posts_%s``
 			WHERE `thread` IN (%s) GROUP BY `thread`', $board['uri'], implode(',', $count_ids))) or error(db_error());
 		while ($row = $query->fetch(PDO::FETCH_ASSOC))
-			$previews[$row['thread']]['omitted'] = array('post_count' => $row['post_count'], 'image_count' => $row['image_count']);
+			$previews[$row['thread']]['omitted'] = array('post_count' => $row['post_count'], 'image_count' => $row['image_count'], 'last_id' => (int)$row['last_id']);
 	}
 	if ($config['cache']['enabled']) {
 		foreach ($limits as $id => $limit)
@@ -1793,13 +1815,51 @@ function buildIndex($global_api = "yes") {
 		$catalog = array();
 	}
 
+	// When try_smarter only touches specific pages (e.g. a reply on page 1), patch the
+	// existing catalog.json / threads.json instead of querying and rewriting every unchanged page.
+	$catalog_lock = null;
+	if ($config['api']['enabled'] && $global_api != "skip" && in_array($catalog_api_action, array('rebuild', 'delete'), true)) {
+		// A full rebuild and a page patch must not publish from different versions of the same catalog.
+		$catalog_lock = fopen('tmp/catalog-' . $board['uri'] . '.lock', 'c');
+		if (!$catalog_lock || !flock($catalog_lock, LOCK_EX))
+			error('Unable to lock the board catalog.');
+	}
+	$patch_catalog = false;
+	$existing_catalog = null;
+	$existing_threads = null;
+	if ($config['api']['enabled'] && $global_api != "skip" && $catalog_api_action == 'rebuild'
+		&& $config['try_smarter'] && !empty($build_pages) && !in_array(-1, $build_pages, true)) {
+		$cat_path = $board['dir'] . 'catalog.json';
+		$thr_path = $board['dir'] . 'threads.json';
+		if (is_file($cat_path) && is_file($thr_path)) {
+			$c_dec = json_decode((string)@file_get_contents($cat_path), true);
+			$t_dec = json_decode((string)@file_get_contents($thr_path), true);
+			if (is_array($c_dec) && is_array($t_dec) && !empty($c_dec) && count($c_dec) === count($t_dec)) {
+				$existing_catalog = array();
+				$existing_threads = array();
+				foreach ($c_dec as $entry) {
+					if (isset($entry['page']) && is_int($entry['page']))
+						$existing_catalog[$entry['page']] = $entry;
+				}
+				foreach ($t_dec as $entry) {
+					if (isset($entry['page']) && is_int($entry['page']))
+						$existing_threads[$entry['page']] = $entry;
+				}
+				if (array_keys($existing_catalog) === range(0, count($c_dec) - 1)
+						&& array_keys($existing_threads) === array_keys($existing_catalog))
+					$patch_catalog = true;
+			}
+		}
+	}
+
+	$action = null;
 	for ($page = 1; $page <= $config['max_pages']; $page++) {
 		$filename = $board['dir'] . ($page == 1 ? $config['file_index'] : sprintf($config['file_page'], $page));
 		$jsonFilename = $board['dir'] . ($page - 1) . '.json'; // pages should start from 0
 
 		$wont_build_this_page = $config['try_smarter'] && isset($build_pages) && !empty($build_pages) && !in_array($page, $build_pages);
 
-		if ((!$config['api']['enabled'] || $global_api == "skip") && $wont_build_this_page)
+		if ((!$config['api']['enabled'] || $global_api == "skip" || $patch_catalog) && $wont_build_this_page)
 			continue;
 
 		$action = generation_strategy('sb_board', array($board['uri'], $page));
@@ -1856,7 +1916,12 @@ function buildIndex($global_api = "yes") {
 	}
 
 	// $action is an action for our last page
-	if (($catalog_api_action == 'rebuild' || $action == 'rebuild' || $action == 'delete') && $page < $config['max_pages']) {
+	if (($catalog_api_action == 'rebuild' || $action == 'rebuild' || $action == 'delete') && $page <= $config['max_pages']) {
+		if ($patch_catalog) {
+			// index() reached the first empty page. Discard it and every later page in both snapshots.
+			$existing_catalog = array_slice($existing_catalog, 0, $page - 1);
+			$existing_threads = array_slice($existing_threads, 0, $page - 1);
+		}
 		for (;$page<=$config['max_pages'];$page++) {
 			$filename = $board['dir'] . ($page==1 ? $config['file_index'] : sprintf($config['file_page'], $page));
 			file_unlink($filename);
@@ -1877,16 +1942,36 @@ function buildIndex($global_api = "yes") {
 			file_unlink($jsonFilename);
 		}
 		elseif ($catalog_api_action == 'rebuild') {
-			$json = json_encode($api->translateCatalog($catalog));
-			$jsonFilename = $board['dir'] . 'catalog.json';
-			file_write($jsonFilename, $json);
+			if ($patch_catalog) {
+				foreach ($catalog as $p_idx => $threads) {
+					$c_page = $api->translateCatalogPage($threads, false);
+					$c_page['page'] = $p_idx;
+					$existing_catalog[$p_idx] = $c_page;
 
-			$json = json_encode($api->translateCatalog($catalog, true));
+					$t_page = $api->translateCatalogPage($threads, true);
+					$t_page['page'] = $p_idx;
+					$existing_threads[$p_idx] = $t_page;
+				}
+				ksort($existing_catalog);
+				ksort($existing_threads);
+				$cat_json = json_encode(array_values($existing_catalog));
+				$thr_json = json_encode(array_values($existing_threads));
+			} else {
+				$cat_json = json_encode($api->translateCatalog($catalog));
+				$thr_json = json_encode($api->translateCatalog($catalog, true));
+			}
+			$jsonFilename = $board['dir'] . 'catalog.json';
+			if (!is_file($jsonFilename) || @file_get_contents($jsonFilename) !== $cat_json)
+				file_write($jsonFilename, $cat_json);
+
 			$jsonFilename = $board['dir'] . 'threads.json';
-			file_write($jsonFilename, $json);
+			if (!is_file($jsonFilename) || @file_get_contents($jsonFilename) !== $thr_json)
+				file_write($jsonFilename, $thr_json);
 		}
 	}
 
+	if ($catalog_lock)
+		fclose($catalog_lock);
 	if ($config['try_smarter'])
 		$build_pages = array();
 }
@@ -2965,7 +3050,7 @@ function slugify($post) {
 	// Fix UTF-8 first
 	$slug = mb_convert_encoding($slug, "UTF-8", "UTF-8");
 
-	// Transliterate local characters like ü, I wonder how would it work for weird alphabets :^)
+	// Transliterate local characters like Гј, I wonder how would it work for weird alphabets :^)
 	$slug = iconv("UTF-8", "ASCII//TRANSLIT//IGNORE", $slug);
 
 	// Remove Tinyboard custom markup

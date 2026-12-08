@@ -206,8 +206,9 @@ class Api {
 	function translateCatalogPage(array $threads, $threadsPage = false) {
 		$apiPage = array();
 		foreach ($threads as $thread) {
-			$ts = $this->translateThread($thread, $threadsPage);
-			$apiPage['threads'][] = current($ts['posts']);
+			$op = $this->translatePost($thread, $threadsPage);
+			if (!$threadsPage) $op['resto'] = 0;
+			$apiPage['threads'][] = $op;
 		}
 		return $apiPage;
 	}
