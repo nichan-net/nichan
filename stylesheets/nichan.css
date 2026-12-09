@@ -476,7 +476,8 @@ img.board_image.nichan-banner { width: 300px; max-width: calc(100% - 16px); heig
 .nichan-file-muted .post-image:not(:hover) { opacity: 0.03; }
 .nichan-file-mute { text-decoration: none; margin-right: 4px; opacity: .75; }
 .nichan-file-mute:hover { opacity: 1; }
-.fileinfo .nichan-edit-image {
+.fileinfo .nichan-edit-image,
+.fileinfo .nichan-meme-image {
 	display: inline-flex;
 	contain: layout; /* Align the button's bottom edge with the adjacent image icons. */
 	align-items: center;
@@ -491,7 +492,8 @@ img.board_image.nichan-banner { width: 300px; max-width: calc(100% - 16px); heig
 	font: 10px/1 sans-serif;
 	cursor: pointer;
 }
-.fileinfo .nichan-edit-image .fa {
+.fileinfo .nichan-edit-image .fa,
+.fileinfo .nichan-meme-image .fa {
 	font-size: inherit;
 	margin: 0;
 }

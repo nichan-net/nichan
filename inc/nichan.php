@@ -776,6 +776,7 @@ function nichan_board_status_script(array $uris) {
 		'translateProvider' => nichan_web_translate_provider(),
 		'view' => (string)nichan_setting('board_view_default', 'standard'),
 		'snow' => (bool)nichan_setting('snow_enabled', 1),
+		'dmWatermarkOptional' => nichan_setting('dm_watermark_optional', '0') === '1',
 		'banners' => (object)$banners, 'bannerLinks' => (object)$links
 	);
 	return 'window.nichanStatus = ' . json_encode($status, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . ";\n";

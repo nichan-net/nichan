@@ -76,7 +76,7 @@ ob_start();
 		</div>
 	</div>
 </div>
-<script src="/js/nichan-dm.js"></script>
+<script src="<?= htmlspecialchars(nichan_asset($config['root'] . 'js/nichan-dm.js')) ?>"></script>
 <?php
 $body = ob_get_clean();
 

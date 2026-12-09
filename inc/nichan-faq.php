@@ -42,12 +42,17 @@ function nichan_faq_page($lang) {
 		.nichan-faq code { white-space: pre-wrap; }
 	</style>';
 
+	$site = $config['nichan_site'];
 	echo Element('portal.html', array(
 		'portal_section' => 'about',
 		'portal_en' => $en,
 		'config' => $config,
 		'title' => nichan_t('Information and rules', $config['locale']),
 		'subtitle' => false,
+		'meta_description' => $en
+			? ('Rules, FAQ and posting guide for ' . $site['name_en'] . ', ' . $site['tagline_en'] . '.')
+			: ('Правила, часті запитання та довідка щодо спілкування на ' . $site['name'] . ' — ' . mb_strtolower($site['tagline'], 'UTF-8') . '.'),
+		'canonical_url' => rtrim($config['nichan_public_url'], '/') . $config['root'] . ($en ? 'intrules.php' : 'rules.php'),
 		'body' => $body,
 	));
 }

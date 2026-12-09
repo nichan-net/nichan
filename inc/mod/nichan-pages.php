@@ -2053,6 +2053,8 @@ function mod_nichan_dead() {
 
 		$parsedBoards = nichan_dead_parse_boards((string)($_POST['src_boards'] ?? ''));
 		$srcBoards = implode(', ', $parsedBoards);
+		$parsed8kunBoards = nichan_dead_parse_boards((string)($_POST['src_8kun_boards'] ?? ''));
+		$src8kunBoards = implode(', ', $parsed8kunBoards);
 
 		$bannedWords = trim(str_replace("\r", '', (string)($_POST['banned_words'] ?? '')));
 		$excludeLinks = !empty($_POST['exclude_links']) ? '1' : '0';
@@ -2086,6 +2088,7 @@ function mod_nichan_dead() {
 		nichan_set_setting('dead_mod_name_' . $uri, $modName);
 		nichan_set_setting('dead_revive_message_' . $uri, $modMessage);
 		nichan_set_setting('dead_4chan_boards_' . $uri, $srcBoards);
+		nichan_set_setting('dead_8kun_boards_' . $uri, $src8kunBoards);
 		nichan_set_setting('dead_banned_words_' . $uri, $bannedWords);
 		nichan_set_setting('dead_exclude_links_' . $uri, $excludeLinks);
 		nichan_set_setting('dead_exclude_numbered_' . $uri, $excludeNumbered);
@@ -2118,8 +2121,12 @@ function mod_nichan_dead() {
 	$imports = array();
 	if (nichan_table_engine('nichan_dead_imports') !== null) {
 		$q = query('SELECT * FROM ``nichan_dead_imports`` ORDER BY `id` DESC LIMIT 15');
-		if ($q)
+		if ($q) {
 			$imports = $q->fetchAll(PDO::FETCH_ASSOC);
+			foreach ($imports as &$row)
+				$row['src_label'] = nichan_dead_source_label($row['src_board']);
+			unset($row);
+		}
 	}
 
 	mod_page('Dead Internet', 'mod/nichan_dead.html', array(

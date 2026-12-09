@@ -1,18 +1,27 @@
 <!doctype html>
-<html>
+<html lang="{{ nichan_language(config.locale)|replace({'_':'-'}) }}">
 <head>
 	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
 	{# the title and the link preview (Telegram, social sites) first: some readers stop at the first scripts #}
 	<title>{{ board.url }} – {{ board.title|e }} — {{ (config.locale starts with 'en' ? config.nichan_site.name_en : config.nichan_site.name)|e }}</title>
 	{% set meta_desc = board.title ~ (board.subtitle ? ' — ' ~ board.subtitle|striptags : '') ~ (config.locale starts with 'en' ? '. ' ~ config.nichan_site.name_en ~ ', ' ~ config.nichan_site.tagline_en ~ '.' : '. ' ~ config.nichan_site.name ~ ' — ' ~ config.nichan_site.tagline|lower ~ '.') %}
 	{% set meta_url = config.nichan_public_url ~ config.root ~ (board.dir ?: board.url ~ '/') %}
+	{% set canonical_url = meta_url %}
+	{% if pages is defined and pages %}
+		{% for p in pages %}
+			{% if p.selected and p.num > 1 %}
+				{% set canonical_url = config.nichan_public_url ~ (mod ? p.link|replace({'?/': config.root}) : p.link) %}
+			{% endif %}
+		{% endfor %}
+	{% endif %}
 	{% set meta_image = config.nichan_public_url ~ config.nichan_site.image %}
+	{% if board.uri is defined and board.uri and nichan_board_bot_threads_only(board.uri) %}<meta name="robots" content="noindex, follow" />{% endif %}
 	<meta name="description" content="{{ meta_desc|e }}" />
+	<link rel="canonical" href="{{ canonical_url|e }}" />
 	<meta property="og:site_name" content="{{ (config.locale starts with 'en' ? config.nichan_site.name_en : config.nichan_site.name)|e }}" />
 	<meta property="og:type" content="website" />
 	<meta property="og:locale" content="{{ config.locale starts with 'en' ? 'en_US' : 'uk_UA' }}" />
-	<meta property="og:url" content="{{ meta_url|e }}" />
+	<meta property="og:url" content="{{ canonical_url|e }}" />
 	<meta property="og:title" content="{{ board.url }} – {{ board.title|e }}" />
 	<meta property="og:description" content="{{ meta_desc|e }}" />
 	<meta property="og:image" content="{{ meta_image|e }}" />

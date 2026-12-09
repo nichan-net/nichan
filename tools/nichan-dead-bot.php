@@ -1,14 +1,15 @@
 #!/usr/bin/php
 <?php
 /*
- * nichan-dead-bot.php - Dead Internet (/dead/) 4chan bot.
+ * nichan-dead-bot.php - Dead Internet (/dead/) imageboard bot (4chan & 8kun.top).
  *
- * Fetches today's popular threads from selected 4chan boards, translates them into Ukrainian,
- * downloads the OP attachment, and posts them to /dead/. Also prunes stale 0-reply threads.
+ * Fetches today's popular threads from selected 4chan and/or 8kun.top boards, translates them into
+ * Ukrainian, downloads the OP attachment, and posts them to /dead/. Also prunes stale 0-reply threads.
  *
  * Usage:
  *   php tools/nichan-dead-bot.php --setup --count=3
  *   php tools/nichan-dead-bot.php --boards=g,v,tv,int,sci,his --count=1
+ *   php tools/nichan-dead-bot.php --8kun-boards=random,pol,tech,v --count=1
  *   php tools/nichan-dead-bot.php --prune-only
  *   php tools/nichan-dead-bot.php --dry-run --verbose
  */
@@ -20,6 +21,7 @@ $opts = getopt('', array(
 	'setup',
 	'board:',
 	'boards:',
+	'8kun-boards:',
 	'count:',
 	'min-age:',
 	'max-age:',
@@ -35,7 +37,7 @@ $destBoard   = isset($opts['board']) && $opts['board'] !== '' ? $opts['board'] :
 $count       = isset($opts['count']) ? max(0, (int)$opts['count']) : 1;
 $minAge      = isset($opts['min-age']) ? max(0, (int)$opts['min-age']) : 1800;
 $maxAge      = isset($opts['max-age']) ? max(3600, (int)$opts['max-age']) : 86400;
-$minReplies  = isset($opts['min-replies']) ? max(1, (int)$opts['min-replies']) : 15;
+$minRepliesOpt = isset($opts['min-replies']) ? max(1, (int)$opts['min-replies']) : null;
 $staleDays   = isset($opts['stale-days']) ? max(1, (int)$opts['stale-days']) : null;
 $noPrune     = array_key_exists('no-prune', $opts);
 $pruneOnly   = array_key_exists('prune-only', $opts);
@@ -67,9 +69,35 @@ if (array_key_exists('setup', $opts)) {
 }
 
 $deadSettings = nichan_dead_settings($destBoard);
-$srcBoards = isset($opts['boards']) && trim((string)$opts['boards']) !== ''
-	? nichan_dead_parse_boards($opts['boards'])
-	: nichan_dead_parse_boards($deadSettings['src_boards']);
+$sources = array();
+$cli4chan = array_key_exists('boards', $opts);
+$cli8kun  = array_key_exists('8kun-boards', $opts);
+
+if ($cli4chan || $cli8kun) {
+	if ($cli4chan && trim((string)$opts['boards']) !== '') {
+		foreach (preg_split('/[\s,;]+/', strtolower((string)$opts['boards']), -1, PREG_SPLIT_NO_EMPTY) as $entry) {
+			$site = '4chan';
+			$b = trim($entry, '/');
+			if (strpos($b, '8kun:') === 0) {
+				$site = '8kun';
+				$b = trim(substr($b, 5), '/');
+			} elseif (strpos($b, '4chan:') === 0) {
+				$b = trim(substr($b, 6), '/');
+			}
+			foreach (nichan_dead_parse_boards($b) as $boardName)
+				$sources[nichan_dead_source_key($site, $boardName)] = array('site' => $site, 'board' => $boardName);
+		}
+	}
+	if ($cli8kun && trim((string)$opts['8kun-boards']) !== '') {
+		foreach (nichan_dead_parse_boards($opts['8kun-boards']) as $b)
+			$sources[nichan_dead_source_key('8kun', $b)] = array('site' => '8kun', 'board' => $b);
+	}
+} else {
+	foreach (nichan_dead_parse_boards($deadSettings['src_boards']) as $b)
+		$sources[] = array('site' => '4chan', 'board' => $b);
+	foreach (nichan_dead_parse_boards($deadSettings['src_8kun_boards']) as $b)
+		$sources[] = array('site' => '8kun', 'board' => $b);
+}
 $bannedWords = nichan_dead_parse_banned_words($deadSettings['banned_words']);
 $excludeLinks = !empty($deadSettings['exclude_links']);
 $excludeNumbered = !empty($deadSettings['exclude_numbered']);
@@ -147,16 +175,20 @@ function dead_bot_http_get($url, $is4chan = true, $maxBytes = 15728640) {
 	return array('ok' => true, 'body' => $body);
 }
 
-/* ----------------------------------------------------------- 4chan formatting */
+/* ----------------------------------------------------------- HTML formatting */
 
 function dead_bot_4chan_html_to_markup($html) {
 	$s = (string)$html;
 	$s = str_replace('<wbr>', '', $s);
+	// 8kun (OpenIB) encodes lines as <p class="body-line ..."> and blank lines as <p class="body-line empty "></p>.
+	$s = preg_replace('~<p\b[^>]*class="[^"]*\bempty\b[^"]*"[^>]*>\s*</p>~is', "\n", $s);
+	$s = preg_replace('~</p>~i', "\n", $s);
 	$s = preg_replace('~<br\s*/?>~i', "\n", $s);
 	$s = preg_replace('~<s\b[^>]*>(.*?)</s>~is', '[spoiler]$1[/spoiler]', $s);
+	$s = preg_replace('~<span\b[^>]*class="[^"]*\bspoiler\b[^"]*"[^>]*>(.*?)</span>~is', '[spoiler]$1[/spoiler]', $s);
 	$s = preg_replace('~<pre\b[^>]*>(.*?)</pre>~is', "\n[code]$1[/code]\n", $s);
-	// Drop any 4chan internal quote links (rare in OP, meaningless on nichan).
-	$s = preg_replace('~<a\b[^>]*class="quotelink"[^>]*>.*?</a>~is', '', $s);
+	// Drop internal quote links (4chan class="quotelink", 8kun onclick="highlightReply...").
+	$s = preg_replace('~<a\b[^>]*(?:class="quotelink"|onclick="highlightReply)[^>]*>.*?</a>~is', '', $s);
 	$s = strip_tags($s);
 	$s = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	$s = str_replace("\r", '', $s);
@@ -343,18 +375,42 @@ function dead_bot_already_imported($srcBoard, $srcThread) {
 	return (bool)$q->fetchColumn();
 }
 
+function dead_bot_media_urls(array $cand) {
+	$b = $cand['board'];
+	$file = $cand['tim'] . '.' . $cand['raw_ext'];
+	if ($cand['site'] === '8kun') {
+		if (isset($cand['fpath']) && (int)$cand['fpath'] === 0) {
+			return array(
+				'https://nerv.8kun.top/' . rawurlencode($b) . '/src/' . rawurlencode($file),
+				'https://8kun.top/' . rawurlencode($b) . '/src/' . rawurlencode($file),
+			);
+		}
+		return array(
+			'https://nerv.8kun.top/file_store/' . rawurlencode($file),
+			'https://8kun.top/' . rawurlencode($b) . '/src/' . rawurlencode($file),
+		);
+	}
+	return array('https://i.4cdn.org/' . rawurlencode($b) . '/' . rawurlencode($file));
+}
+
 $now = time();
 $allowedExts = array('jpg', 'jpeg', 'png', 'gif', 'webp', 'webm', 'mp4');
 $candidates = array();
 
-foreach ($srcBoards as $b) {
-	if (!preg_match('/^[a-z0-9]+$/i', $b))
+foreach ($sources as $src) {
+	$site = $src['site'];
+	$b = $src['board'];
+	if (!preg_match('/^[a-z0-9_-]{1,24}$/i', $b))
 		continue;
-	$url = 'https://a.4cdn.org/' . rawurlencode($b) . '/catalog.json';
+	$srcKey = nichan_dead_source_key($site, $b);
+	$url = $site === '8kun'
+		? ('https://8kun.top/' . rawurlencode($b) . '/catalog.json')
+		: ('https://a.4cdn.org/' . rawurlencode($b) . '/catalog.json');
+	$boardMinReplies = $minRepliesOpt !== null ? $minRepliesOpt : ($site === '8kun' ? 1 : 15);
 	$log("Fetching {$url}...");
 	$res = dead_bot_http_get($url, true, 4194304);
 	if (!$res['ok']) {
-		fwrite(STDERR, "Warning: failed to fetch /{$b}/ catalog ({$res['error']})\n");
+		fwrite(STDERR, "Warning: failed to fetch {$site} /{$b}/ catalog ({$res['error']})\n");
 		continue;
 	}
 	$pages = json_decode($res['body'], true);
@@ -366,13 +422,14 @@ foreach ($srcBoards as $b) {
 		if (empty($page['threads']) || !is_array($page['threads']))
 			continue;
 		foreach ($page['threads'] as $t) {
-			if (empty($t['no']) || !empty($t['sticky']) || !empty($t['closed']) || !empty($t['filedeleted']))
+			if (empty($t['no']) || !empty($t['sticky']) || !empty($t['closed']) || !empty($t['locked']) || !empty($t['filedeleted']))
 				continue;
 			if (empty($t['tim']) || empty($t['ext']))
 				continue;
-			$ext = strtolower(ltrim((string)$t['ext'], '.'));
-			if (!in_array($ext, $allowedExts, true))
+			$rawExt = strtolower(ltrim((string)$t['ext'], '.'));
+			if (!in_array($rawExt, $allowedExts, true))
 				continue;
+			$ext = $rawExt === 'jpeg' ? 'jpg' : $rawExt;
 			$fsize = isset($t['fsize']) ? (int)$t['fsize'] : 0;
 			if ($fsize <= 0 || $fsize > $config['max_filesize'])
 				continue;
@@ -383,7 +440,7 @@ foreach ($srcBoards as $b) {
 				continue;
 
 			$replies = isset($t['replies']) ? (int)$t['replies'] : 0;
-			if ($replies < $minReplies)
+			if ($replies < $boardMinReplies)
 				continue;
 
 			$rawSub = isset($t['sub']) ? html_entity_decode(strip_tags((string)$t['sub']), ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
@@ -406,16 +463,21 @@ foreach ($srcBoards as $b) {
 			if (!empty($config['max_newlines']) && substr_count($rawCom, "\n") > $config['max_newlines'])
 				continue;
 
-			if (dead_bot_already_imported($b, (int)$t['no']))
+			if (dead_bot_already_imported($srcKey, (int)$t['no']))
 				continue;
 
 			$images = isset($t['images']) ? (int)$t['images'] : 0;
 			$score = $replies + ($images * 0.5);
 
 			$boardCandidates[] = array(
-				'src_board' => $b,
+				'site' => $site,
+				'board' => $b,
+				'src_board' => $srcKey,
+				'src_label' => nichan_dead_source_label($srcKey),
 				'no' => (int)$t['no'],
 				'tim' => (string)$t['tim'],
+				'fpath' => isset($t['fpath']) ? (int)$t['fpath'] : 1,
+				'raw_ext' => $rawExt,
 				'ext' => $ext,
 				'filename' => (isset($t['filename']) ? html_entity_decode((string)$t['filename'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : (string)$t['tim']) . '.' . $ext,
 				'fsize' => $fsize,
@@ -434,7 +496,7 @@ foreach ($srcBoards as $b) {
 	});
 
 	// Keep top few per board so multi-thread runs pull variety across boards.
-	$log("  /{$b}/: " . count($boardCandidates) . " eligible thread(s) from today");
+	$log("  {$site} /{$b}/: " . count($boardCandidates) . " eligible thread(s) from today");
 	foreach (array_slice($boardCandidates, 0, max(3, $count)) as $rank => $cand) {
 		$cand['board_rank'] = $rank;
 		$candidates[] = $cand;
@@ -442,7 +504,7 @@ foreach ($srcBoards as $b) {
 }
 
 if (!$candidates) {
-	echo "No eligible 4chan threads found today.\n";
+	echo "No eligible threads found today.\n";
 	exit(0);
 }
 
@@ -458,8 +520,12 @@ usort($candidates, function ($a, $b) {
 function dead_bot_prepare_file(array $cand) {
 	global $config, $board;
 
-	$url = 'https://i.4cdn.org/' . rawurlencode($cand['src_board']) . '/' . rawurlencode($cand['tim'] . '.' . $cand['ext']);
-	$res = dead_bot_http_get($url, true, $config['max_filesize']);
+	$res = array('ok' => false, 'error' => 'no media URL');
+	foreach (dead_bot_media_urls($cand) as $url) {
+		$res = dead_bot_http_get($url, true, $config['max_filesize']);
+		if ($res['ok'])
+			break;
+	}
 	if (!$res['ok'])
 		return array('error' => 'media download failed: ' . $res['error']);
 
@@ -569,13 +635,13 @@ foreach ($candidates as $cand) {
 	if ($imported >= $count)
 		break;
 
-	$log("Candidate: 4chan /{$cand['src_board']}/#{$cand['no']} (replies={$cand['replies']}, images={$cand['images']}, age=" . round($cand['age'] / 60) . "m)");
+	$log("Candidate: {$cand['src_label']}#{$cand['no']} (replies={$cand['replies']}, images={$cand['images']}, age=" . round($cand['age'] / 60) . "m)");
 
 	$ukSub = $cand['sub'] !== '' ? dead_bot_translate_text($cand['sub'], 'uk') : '';
 	$ukBody = $cand['com'] !== '' ? dead_bot_translate_text($cand['com'], 'uk') : '';
 
 	if ($ukSub === null || $ukBody === null) {
-		fwrite(STDERR, "Warning: translation failed for /{$cand['src_board']}/#{$cand['no']}, skipping\n");
+		fwrite(STDERR, "Warning: translation failed for {$cand['src_label']}#{$cand['no']}, skipping\n");
 		continue;
 	}
 
@@ -607,10 +673,11 @@ foreach ($candidates as $cand) {
 	}
 
 	if ($dryRun) {
-		echo "=== DRY RUN: 4chan /{$cand['src_board']}/#{$cand['no']} -> /{$destBoard}/ ===\n";
+		$mediaUrls = dead_bot_media_urls($cand);
+		echo "=== DRY RUN: {$cand['src_label']}#{$cand['no']} -> /{$destBoard}/ ===\n";
 		if ($ukSub !== '') echo "Subject: {$ukSub}\n";
 		echo "Body:\n{$ukBody}\n";
-		echo "Media: https://i.4cdn.org/{$cand['src_board']}/{$cand['tim']}.{$cand['ext']} ({$cand['filename']})\n\n";
+		echo "Media: {$mediaUrls[0]} ({$cand['filename']})\n\n";
 		$imported++;
 		continue;
 	}
@@ -691,7 +758,7 @@ foreach ($candidates as $cand) {
 	rebuild_batch_end();
 	fclose($boardLock);
 
-	echo "Imported 4chan /{$cand['src_board']}/#{$cand['no']} -> /{$destBoard}/res/{$newId}.html" . ($ukSub !== '' ? " ({$ukSub})" : '') . "\n";
+	echo "Imported {$cand['src_label']}#{$cand['no']} -> /{$destBoard}/res/{$newId}.html" . ($ukSub !== '' ? " ({$ukSub})" : '') . "\n";
 	$imported++;
 }
 

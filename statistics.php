@@ -328,5 +328,7 @@ echo Element('portal.html', array(
 	'portal_section' => 'statistics',
 	'config' => $config,
 	'title' => 'Статистика',
+	'meta_description' => 'Статистика активності дошок, швидкість постингу та кількість повідомлень на ' . $config['nichan_site']['name'] . '.',
+	'canonical_url' => rtrim($config['nichan_public_url'], '/') . $config['root'] . 'statistics.php',
 	'body' => $body,
 ));

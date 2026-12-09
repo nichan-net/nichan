@@ -3158,6 +3158,243 @@
 		a.title = on ? T.fileShow : T.fileHide;
 		a.innerHTML = FA ? '<i class="fa ' + (on ? 'fa-eye' : 'fa-eye-slash') + '"></i>' : (on ? '&#128065;' : '&#8856;');
 	}
+	/* =================================================== demotivator & memes */
+	var dmLoading = null;
+	var DM_PENDING_KEY = 'nichan_dm_pending';
+	var DM_DB_NAME = 'nichan_dm_buffer';
+	var DM_STORE = 'pending';
+	var DM_TTL = 10 * 60 * 1000;
+
+	function loadDemotivator() {
+		if (window.nichanDemotivator) return Promise.resolve(window.nichanDemotivator);
+		if (!dmLoading) {
+			dmLoading = new Promise(function (resolve, reject) {
+				var script = document.createElement('script');
+				script.src = window.nichan_dm_script || ((window.configRoot || '/') + 'js/nichan-dm.js');
+				script.onload = function () {
+					if (window.nichanDemotivator) resolve(window.nichanDemotivator);
+					else reject(new Error('nichan-dm'));
+				};
+				script.onerror = function () { reject(new Error('nichan-dm')); };
+				document.head.appendChild(script);
+			}).catch(function (err) { dmLoading = null; throw err; });
+		}
+		return dmLoading;
+	}
+
+	function fallbackAttachFile(form, file) {
+		if (form.nichanAddFile) return form.nichanAddFile(file);
+		var inputs = Array.prototype.slice.call(form.querySelectorAll('input[type=file]')).filter(function (input) {
+			return /^file(?:[2-9]|[1-9]\d+)?$/.test(input.name);
+		});
+		var slot = inputs.find(function (input) { return !input.files.length; });
+		if (!slot && window.nichanNextFileInput) slot = window.nichanNextFileInput(form);
+		if (!slot) return false;
+		var transfer = new DataTransfer();
+		transfer.items.add(file);
+		slot.files = transfer.files;
+		slot.dispatchEvent(new Event('change', { bubbles: true }));
+		return true;
+	}
+
+	function attachMemeFile(form, file) {
+		try {
+			if (form.querySelector('.nichan-stickers:not([hidden])') && typeof window.enable_file === 'function') window.enable_file(true);
+			var ok = typeof window.nichanAttachFile === 'function' ? window.nichanAttachFile(form, file) : fallbackAttachFile(form, file);
+			if (ok) {
+				if (typeof window.enable_file === 'function') window.enable_file(true);
+				return true;
+			}
+			alert(window.nichanI18n.labels['All attachment slots are in use. Save the PNG or remove a file first.']);
+		} catch (e) {
+			alert(window.nichanI18n.labels['Save the PNG and choose it in the File field.']);
+		}
+		return false;
+	}
+
+	function openDmDb() {
+		return new Promise(function (resolve, reject) {
+			if (!window.indexedDB) { reject(new Error('no idb')); return; }
+			var req = indexedDB.open(DM_DB_NAME, 1);
+			req.onupgradeneeded = function () {
+				var db = req.result;
+				if (!db.objectStoreNames.contains(DM_STORE)) db.createObjectStore(DM_STORE, { keyPath: 'id' });
+			};
+			req.onsuccess = function () { resolve(req.result); };
+			req.onerror = function () { reject(req.error || new Error('idb')); };
+		});
+	}
+
+	function savePendingMemeSession(meta, blob) {
+		return new Promise(function (resolve, reject) {
+			var reader = new FileReader();
+			reader.onload = function () {
+				try {
+					var payload = Object.assign({}, meta, { storage: 'session', dataUrl: reader.result });
+					sessionStorage.setItem(DM_PENDING_KEY, JSON.stringify(payload));
+					resolve();
+				} catch (e) { reject(e); }
+			};
+			reader.onerror = function () { reject(reader.error || new Error('read')); };
+			reader.readAsDataURL(blob);
+		});
+	}
+
+	function savePendingMeme(meta, blob) {
+		var now = Date.now();
+		var id = now.toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+		var base = Object.assign({}, meta, { id: id, createdAt: now });
+		return openDmDb().then(function (db) {
+			return new Promise(function (resolve, reject) {
+				var tx = db.transaction(DM_STORE, 'readwrite');
+				var st = tx.objectStore(DM_STORE);
+				// Clean up stale buffered images from earlier abandoned navigations.
+				var cur = st.openCursor();
+				cur.onsuccess = function () {
+					var c = cur.result;
+					if (!c) return;
+					if (!c.value || !c.value.createdAt || now - c.value.createdAt > DM_TTL) c.delete();
+					c.continue();
+				};
+				st.put({ id: id, blob: blob, createdAt: now });
+				tx.oncomplete = function () {
+					db.close();
+					try {
+						sessionStorage.setItem(DM_PENDING_KEY, JSON.stringify(Object.assign({}, base, { storage: 'idb' })));
+						resolve();
+					} catch (e) { reject(e); }
+				};
+				tx.onerror = tx.onabort = function () { db.close(); reject(tx.error || new Error('tx')); };
+			});
+		}).catch(function () {
+			return savePendingMemeSession(base, blob);
+		});
+	}
+
+	function dataUrlToBlob(dataUrl, fallbackType) {
+		var parts = String(dataUrl || '').split(',');
+		if (parts.length < 2) return null;
+		var m = /^data:([^;,]+)/.exec(parts[0]);
+		var mime = (m && m[1]) || fallbackType || 'image/png';
+		var bin = atob(parts[1]);
+		var bytes = new Uint8Array(bin.length);
+		for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+		return new Blob([bytes], { type: mime });
+	}
+
+	function readPendingMemeBlob(meta) {
+		if (meta.storage === 'session' && meta.dataUrl) {
+			return Promise.resolve(dataUrlToBlob(meta.dataUrl, meta.type));
+		}
+		return openDmDb().then(function (db) {
+			return new Promise(function (resolve, reject) {
+				var tx = db.transaction(DM_STORE, 'readwrite');
+				var st = tx.objectStore(DM_STORE);
+				var req = st.get(meta.id);
+				var blob = null;
+				req.onsuccess = function () {
+					if (req.result && req.result.blob) blob = req.result.blob;
+					st.delete(meta.id);
+				};
+				tx.oncomplete = function () { db.close(); resolve(blob); };
+				tx.onerror = tx.onabort = function () { db.close(); reject(tx.error || new Error('tx')); };
+			});
+		});
+	}
+
+	function restorePendingMeme() {
+		var form = threadPageForm();
+		if (!form || !form.querySelector('#upload')) return;
+		var raw = null;
+		try { raw = sessionStorage.getItem(DM_PENDING_KEY); } catch (e) { return; }
+		if (!raw) return;
+		var meta = null;
+		try { meta = JSON.parse(raw); } catch (e) {}
+		if (!meta || !meta.id || !meta.createdAt || Date.now() - meta.createdAt > DM_TTL) {
+			try { sessionStorage.removeItem(DM_PENDING_KEY); } catch (e) {}
+			return;
+		}
+		var curBoard = (form.elements.board && form.elements.board.value) || window.board_name || board;
+		var curThread = (form.elements.thread && form.elements.thread.value) || String(window.thread_id || '');
+		if (String(meta.board) !== String(curBoard) || String(meta.thread) !== String(curThread)) return;
+		try { sessionStorage.removeItem(DM_PENDING_KEY); } catch (e) {}
+		readPendingMemeBlob(meta).then(function (blob) {
+			if (!blob) return;
+			var file = new File([blob], meta.name || ('meme-' + Date.now() + '.png'), { type: meta.type || blob.type || 'image/png' });
+			if (!attachMemeFile(form, file)) return;
+			if (!inline) {
+				var post = meta.postId && (document.getElementById('reply_' + meta.postId) || document.getElementById('op_' + meta.postId));
+				if (post) {
+					replyTo(post, true);
+					if (inline) inline.wrap.scrollIntoView({ block: 'center' });
+				} else {
+					openReplyForm();
+					form.scrollIntoView({ block: 'center' });
+				}
+			}
+		}).catch(function () {});
+	}
+
+	function setupPendingMeme() {
+		var run = function () { setTimeout(restorePendingMeme, 0); };
+		if (window.jQuery) window.jQuery(run);
+		else run();
+	}
+
+	function openMemeify(button, original, info, thread, post) {
+		var DM = (window.nichanI18n && window.nichanI18n.dm) || {};
+		var tForm = threadPageForm();
+		var pageForm = document.querySelector('form[name="post"]');
+		var isThread = window.active_page === 'thread';
+		var canAttach = tForm ? !!tForm.querySelector('#upload') : (!isThread && !!thread && (!pageForm || !!pageForm.querySelector('#upload')));
+		var nameEl = info.querySelector('.postfilename');
+		var rawName = (nameEl && (nameEl.getAttribute('title') || nameEl.textContent)) || original.textContent || original.pathname.split('/').pop() || 'nichan';
+
+		button.setAttribute('aria-busy', 'true');
+		loadDemotivator().then(function (dm) {
+			dm.open({
+				imageUrl: original.href,
+				fileName: rawName,
+				canAttach: canAttach,
+				trigger: button,
+				onAttach: function (blob, outName) {
+					var activeForm = threadPageForm();
+					if (activeForm) {
+						var file = new File([blob], outName || ('meme-' + Date.now() + '.png'), { type: blob.type || 'image/png' });
+						if (!attachMemeFile(activeForm, file)) return false;
+						if (post) replyTo(post, true);
+						else openReplyForm();
+						return true;
+					}
+					var threadBoard = (thread && thread.getAttribute('data-board')) || board;
+					var threadId = ((thread && thread.id) || '').replace(/^thread_/, '');
+					var postId = (post && postIdOf(post)) || threadId;
+					var opNo = thread && thread.querySelector('div.post.op a.post_no');
+					var threadUrl = opNo && opNo.getAttribute('href')
+						? opNo.getAttribute('href').replace(/#.*$/, '')
+						: (window.configRoot || '/') + threadBoard + '/res/' + threadId + '.html';
+					return savePendingMeme({
+						board: threadBoard,
+						thread: threadId,
+						postId: postId,
+						name: outName || ('meme-' + Date.now() + '.png'),
+						type: blob.type || 'image/png'
+					}, blob).then(function () {
+						location.href = threadUrl + '#q' + postId;
+						return false;
+					}, function () {
+						alert(DM.bufferError || 'Не вдалося зберегти картинку в буфер. Збережіть PNG і прикріпіть вручну.');
+						return false;
+					});
+				}
+			});
+		}).catch(function () {
+			alert(DM.openError || 'Не вдалося відкрити інструмент демотиваторів. Спробуйте ще раз.');
+		}).finally(function () {
+			button.removeAttribute('aria-busy');
+		});
+	}
+
 	function addFileActions(root) {
 		var muted = mutedFiles();
 		var form = document.querySelector('form[name="post"]');
@@ -3167,19 +3404,35 @@
 			var original = info.querySelector('a:not(.nichan-file-mute)');
 			var search = info.querySelector('a[href^="https://imgops.com/"]');
 			var thread = file.closest('.thread');
+			var isImage = original && /\.(?:jpe?g|png|gif|webp|bmp)$/i.test(original.pathname);
+			var editBtn = info.querySelector('.nichan-edit-image');
 			if (search && form && form.elements.board && thread && form.elements.board.value === thread.dataset.board &&
-				window.nichanOpenPaint && original && /\.(?:jpe?g|png|gif|webp|bmp)$/i.test(original.pathname) && !info.querySelector('.nichan-edit-image')) {
-				var button = document.createElement('button');
-				button.type = 'button';
-				button.className = 'nichan-edit-image';
-				button.title = window.nichanI18n.labels['Edit image'];
-				button.setAttribute('aria-label', button.title);
-				button.setAttribute('aria-haspopup', 'dialog');
-				button.innerHTML = FA ? '<i class="fa fa-pencil" aria-hidden="true"></i>' : '✎';
-				search.after(button);
-				button.addEventListener('click', function () {
+				window.nichanOpenPaint && isImage && !editBtn) {
+				editBtn = document.createElement('button');
+				editBtn.type = 'button';
+				editBtn.className = 'nichan-edit-image';
+				editBtn.title = window.nichanI18n.labels['Edit image'];
+				editBtn.setAttribute('aria-label', editBtn.title);
+				editBtn.setAttribute('aria-haspopup', 'dialog');
+				editBtn.innerHTML = FA ? '<i class="fa fa-pencil" aria-hidden="true"></i>' : '✎';
+				search.after(editBtn);
+				editBtn.addEventListener('click', function () {
 					var post = file.closest('div.post') || thread.querySelector('div.post.op');
-					if (post) window.nichanOpenPaint(button, original.href, function () { replyTo(post, true); });
+					if (post) window.nichanOpenPaint(editBtn, original.href, function () { replyTo(post, true); });
+				});
+			}
+			if (search && thread && isImage && !info.querySelector('.nichan-meme-image')) {
+				var memeBtn = document.createElement('button');
+				memeBtn.type = 'button';
+				memeBtn.className = 'nichan-meme-image';
+				memeBtn.title = window.nichanI18n.labels['Memeify'] || 'Мемефікувати';
+				memeBtn.setAttribute('aria-label', memeBtn.title);
+				memeBtn.setAttribute('aria-haspopup', 'dialog');
+				memeBtn.innerHTML = FA ? '<i class="fa fa-smile-o" aria-hidden="true"></i>' : '☺';
+				(editBtn || search).after(memeBtn);
+				memeBtn.addEventListener('click', function () {
+					var post = file.closest('div.post') || thread.querySelector('div.post.op');
+					if (post) openMemeify(memeBtn, original, info, thread, post);
 				});
 			}
 			if (info.querySelector('.nichan-file-mute')) return;
@@ -3612,6 +3865,7 @@
 			checkSaved(false);
 		}
 		setupInlineReply();
+		setupPendingMeme();
 		setupPostMenus();
 		setupBoardView();
 		setupFileMute();

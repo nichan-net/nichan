@@ -34,6 +34,11 @@ RewriteRule "(^|/)\.(?!well-known(?:/|$))" - [F,L]
 
 <IfModule mod_headers.c>
 
+	# For a staging copy, uncomment the next line and set the exact hostname.
+	# SetEnvIfNoCase Host "^preview\.example\.org(?::[0-9]+)?$" NICHAN_TEST_COPY
+	Header always set X-Robots-Tag "noindex, nofollow" env=NICHAN_TEST_COPY
+	Header always set X-Robots-Tag "noindex, nofollow" env=REDIRECT_NICHAN_TEST_COPY
+
 	# no MIME guessing (an uploaded .txt shown as HTML), no framing of the site by others (clickjacking the panel)
 	Header always set X-Content-Type-Options "nosniff"
 	Header always set X-Frame-Options "SAMEORIGIN"
@@ -54,6 +59,15 @@ RewriteRule ^[a-z]+/config\.php$ - [F,L]
 # Before setup finishes, route public requests to the installer.
 RewriteCond %{DOCUMENT_ROOT}/.installed !-f
 RewriteRule ^(?!install\.php$|\.well-known/).* /install.php [R=302,L]
+
+# Canonical aliases. THE_REQUEST keeps internal DirectoryIndex lookups working.
+# Preserve HTTPS when the proxy terminates TLS and the virtual host sets HTTPS=on.
+RewriteCond %{ENV:HTTPS} =on
+RewriteCond %{HTTP_HOST} ^([a-z0-9.-]+(?::[0-9]+)?|\[[a-f0-9:]+\](?::[0-9]+)?)$ [NC]
+RewriteRule ^(?:recent|[a-z0-9_]+/index)\.html$ - [E=NICHAN_CANON_ORIGIN:https://%1]
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s/+(?:recent\.html|[a-z0-9_]+/index\.html)[?\s]
+RewriteRule ^(?:recent|([a-z0-9_]+/)index)\.html$ %{ENV:NICHAN_CANON_ORIGIN}/$1 [R=301,L]
 
 # Only a home page with a time-limited ranking needs a deadline check.
 RewriteCond %{DOCUMENT_ROOT}/tmp/front-popular-until -f
@@ -115,6 +129,11 @@ RewriteRule ^(.*)$ 404.php [L]
 		Header set Cache-Control "public, max-age=0, s-maxage=86400, stale-while-revalidate=30, stale-if-error=3600"
 		Header set Cache-Control "no-store" env=NICHAN_NO_STORE
 		Header unset Expires env=NICHAN_NO_STORE
+	</IfModule>
+</FilesMatch>
+<FilesMatch "\.json$">
+	<IfModule mod_headers.c>
+		Header always set X-Robots-Tag "noindex, nofollow"
 	</IfModule>
 </FilesMatch>
 <FilesMatch "^statistics\.json$">

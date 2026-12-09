@@ -1,14 +1,17 @@
 {% filter remove_whitespace %}
 <!doctype html>
-<html>
+<html lang="{{ nichan_language(config.locale)|replace({'_':'-'}) }}">
 <head>
-	<meta http-equiv="Content-type" content="text/html; charset=utf-8" />
+	<meta charset="utf-8">
+	<title>{{ nichan_t('Catalog')|e }} /{{ board.uri }}/ – {{ board.title|e }} — {{ (config.locale starts with 'en' ? config.nichan_site.name_en : config.nichan_site.name)|e }}</title>
+	{% if nichan_board_bot_threads_only(board.uri) %}<meta name="robots" content="noindex, follow">{% endif %}
+	<meta name="description" content="{{ (nichan_t('Catalog') ~ ' /' ~ board.uri ~ '/ — ' ~ board.title ~ '. ' ~ (config.locale starts with 'en' ? config.nichan_site.name_en ~ ', ' ~ config.nichan_site.tagline_en : config.nichan_site.name ~ ' — ' ~ config.nichan_site.tagline|lower) ~ '.')|e }}">
+	<link rel="canonical" href="{{ (config.nichan_public_url ~ link ~ 'catalog.html')|e }}">
 	<script type='text/javascript'>
 		var active_page = "catalog"
 		  , board_name = "{{ board.uri }}";
 	</script>
 	{% include 'header.html' %}
-	<title>{{ nichan_t('Catalog')|e }} /{{ board.uri }}/ – {{ board.title|e }}</title>
 	<style>
 		.nc-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center; margin: 6px 8px 14px; }
 		.nc-bar input[type=search] { width: min(260px, 70vw); }

@@ -4,7 +4,7 @@
 	// Theme name
 	$theme['name'] = 'Sitemap Generator';
 	// Description (you can use Tinyboard markup here)
-	$theme['description'] = 'sitemap.xml for search engines: every public board and thread (with the time of its latest post), the front page, statistics and FAQ. Addresses come from $config[\'nichan_public_url\'].';
+	$theme['description'] = 'sitemap.xml for search engines: the front page, public non-bot boards, active substantive threads (newest activity first), statistics and FAQ. Addresses come from $config[\'nichan_public_url\'].';
 	$theme['version'] = 'v2.0-nichan';
 
 	// Theme configuration

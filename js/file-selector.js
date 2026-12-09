@@ -151,7 +151,7 @@ var dropHandlers = {
 
 		$('.dropzone').removeClass('dragover');
 		dragCounter = 0;
-		if (document.querySelector('.paint-modal[open]')) return;
+		if (document.querySelector('.paint-modal[open], .nichan-dm-overlay')) return;
 
 		var fileList = e.originalEvent.dataTransfer.files;
 		for (var i=0; i<fileList.length; i++) {
@@ -194,7 +194,7 @@ $(document).on('keypress click', '.dropzone', function (e) {
 });
 
 $(document).on('paste', function (e) {
-	if (document.querySelector('.paint-modal[open]')) return;
+	if (document.querySelector('.paint-modal[open], .nichan-dm-overlay')) return;
 	var clipboard = e.originalEvent.clipboardData;
 	if (typeof clipboard.items != 'undefined' && clipboard.items.length != 0) {
 		

@@ -14,7 +14,6 @@
 		<meta name="apple-mobile-web-app-capable" content="yes">
 		<meta name="apple-mobile-web-app-title" content="{{ config.nichan_site.name|e }}">
 		<script>if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('{{ config.root }}sw.js').catch(function () {}); });</script>
-		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes">
 		{% if config.meta_keywords %}<meta name="keywords" content="{{ config.meta_keywords }}">{% endif %}
 		{# The visitor's settings (settings.php, kept in this browser): scripts on, header pinned, font size. #}
@@ -37,6 +36,7 @@
 			var nichan_lang = "{{ nichan_language(config.locale)|e('js') }}";
 			var nichan_site_host = "{{ config.nichan_site.host|e("js") }}";
 			var nichan_site_name = "{{ (config.locale starts with "en" ? config.nichan_site.name_en : config.nichan_site.name)|e("js") }}";
+			var nichan_dm_script = "{{ nichan_asset(config.root ~ 'js/nichan-dm.js')|e("js") }}";
 		</script>
 <script>
   /*

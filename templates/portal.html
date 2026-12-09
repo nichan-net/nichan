@@ -16,8 +16,11 @@
 		window.addEventListener('pageshow', function (event) { if (event.persisted) followPreference(); });
 	})();
 	</script>{% endif %}
-	<title>{% if portal_section != 'home' %}{{ title|e }} — {% endif %}{{ config.nichan_site.name|e }}</title>
-	{% block metadata %}{% endblock %}
+	<title>{% if portal_section == 'home' %}{{ config.nichan_site.name|e }}{% if config.nichan_site.tagline %} — {{ config.nichan_site.tagline|e }}{% endif %}{% else %}{{ title|e }} — {{ (portal_en ? config.nichan_site.name_en : config.nichan_site.name)|e }}{% endif %}</title>
+	{% block metadata %}
+	{% if meta_description %}<meta name="description" content="{{ meta_description|e }}">{% endif %}
+	{% if canonical_url %}<link rel="canonical" href="{{ canonical_url|e }}">{% endif %}
+	{% endblock %}
 	<script>var active_page = "{{ portal_section == 'home' ? 'recent' : 'page' }}";</script>
 	{% include 'header.html' with {'page_scripts': ['js/jquery.min.js', 'js/mobile-style.js', 'js/nichan.js'], 'board': false, 'is_front_page': true, 'nojavascript': false} %}
 </head>

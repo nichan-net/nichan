@@ -5,3 +5,13 @@ Disallow: /post.php
 Disallow: /search.php
 Disallow: /settings.php
 Disallow: /install.php
+Disallow: /api/
+Disallow: /api.php
+Disallow: /online.php
+Disallow: /since.php
+Disallow: /myposts.php
+Disallow: /pending.php
+Disallow: /banned.php
+Disallow: /push.php
+Disallow: /statistics.php?json=
+Disallow: /*.json$

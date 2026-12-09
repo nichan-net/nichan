@@ -41,9 +41,12 @@
 	</fieldset>
 
 	<fieldset>
-		<legend>Парсинг 4chan і фільтри</legend>
-		<label>Дошки 4chan для парсингу <span class="unimportant">(через кому або пробіл, без слешів)</span>
+		<legend>Парсинг (4chan / 8kun.top) і фільтри</legend>
+		<label>Дошки 4chan (4chan.org) <span class="unimportant">(через кому або пробіл, без слешів; порожнє — не парсити 4chan)</span>
 			<input type="text" name="src_boards" value="{{ values.src_boards|e }}" placeholder="{{ defaults.src_boards|e }}">
+		</label>
+		<label>Дошки 8kun (8kun.top) <span class="unimportant">(через кому або пробіл, напр. <code>random, pol, tech, v</code>; порожнє — не парсити 8kun)</span>
+			<input type="text" name="src_8kun_boards" value="{{ values.src_8kun_boards|e }}" placeholder="random, pol, tech, v">
 		</label>
 
 		<label class="na-check">
@@ -72,10 +75,10 @@
 <fieldset style="margin-top:18px">
 	<legend>Останні імпортовані нитки</legend>
 	<table class="modlog" style="width:100%">
-		<tr><th>Джерело (4chan)</th><th>Нитка на /{{ values.uri|e }}/</th><th>Статус</th><th>Імпортовано</th></tr>
+		<tr><th>Джерело</th><th>Нитка на /{{ values.uri|e }}/</th><th>Статус</th><th>Імпортовано</th></tr>
 		{% for row in imports %}
 		<tr>
-			<td>/{{ row.src_board|e }}/#{{ row.src_thread }}</td>
+			<td>{{ row.src_label|e }}#{{ row.src_thread }}</td>
 			<td><a href="/{{ row.dest_board|e }}/res/{{ row.dest_thread }}.html">/{{ row.dest_board|e }}/{{ row.dest_thread }}</a></td>
 			<td>{% if row.revived_thread %}Ожила в <a href="/{{ row.revived_board|e }}/res/{{ row.revived_thread }}.html">&gt;&gt;&gt;/{{ row.revived_board|e }}/{{ row.revived_thread }}</a>{% else %}Очікує{% endif %}</td>
 			<td style="white-space:nowrap">{{ row.imported_at|ldate('d.m.Y H:i') }}</td>

@@ -37,6 +37,7 @@
         return true;
     }
 
+    window.nichanAttachFile = attach;
     window.nichanLoadPaint = loadEditor;
     window.nichanOpenPaint = function (button, imageUrl, onAttached) {
         var form = imageUrl ? document.querySelector('form[name="post"]') : button.closest('form');

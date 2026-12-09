@@ -1,16 +1,29 @@
 {% extends 'portal.html' %}
 {% block metadata %}
+	{% set home_url = config.nichan_public_url ~ modern_url %}
+	<meta name="description" content="{{ config.nichan_site.description|e }}">
+	<link rel="canonical" href="{{ home_url|e }}">
 	<meta property="og:site_name" content="{{ config.nichan_site.name|e }}">
+	<meta property="og:url" content="{{ home_url|e }}">
+	<meta property="og:locale" content="{{ config.locale starts with 'en' ? 'en_US' : 'uk_UA' }}">
 	<meta property="og:title" content="{{ config.nichan_site.name|e }} - {{ config.nichan_site.tagline|e }}">
 	<meta property="og:description" content="{{ config.nichan_site.description|e }}">
 	<meta property="og:type" content="website">
 	<meta property="og:image" content="{{ config.nichan_public_url|e }}{{ config.nichan_site.image|e }}">
-	<meta name="description" content="{{ config.nichan_site.description|e }}">
 	<meta name="twitter:card" content="summary">
 	{% if config.nichan_site.twitter %}<meta name="twitter:site" content="{{ config.nichan_site.twitter|e }}">{% endif %}
 	<meta name="twitter:title" content="{{ config.nichan_site.name|e }} - {{ config.nichan_site.tagline|e }}">
 	<meta name="twitter:description" content="{{ config.nichan_site.description|e }}">
 	<meta name="twitter:image" content="{{ config.nichan_public_url|e }}{{ config.nichan_site.image|e }}">
+	<script type="application/ld+json">{{ {
+		'@context': 'https://schema.org',
+		'@type': 'WebSite',
+		'name': config.nichan_site.name,
+		'alternateName': config.nichan_site.name_en,
+		'url': home_url,
+		'description': (config.nichan_site.tagline ? config.nichan_site.tagline ~ '. ' : '') ~ config.nichan_site.description,
+		'inLanguage': nichan_language(config.locale)|replace({'_':'-'})
+	}|json_encode|replace({'</': '<\\/'}) }}</script>
 {% endblock %}
 {% block content %}
 {% import 'portal_feed.html' as feed %}

@@ -40,6 +40,7 @@ function nichan_dead_defaults() {
 		'mod_name' => 'Автомодератор',
 		'mod_message' => 'Нитка ожила в %s',
 		'src_boards' => 'g, v, tv, int, sci, his',
+		'src_8kun_boards' => '',
 		'banned_words' => '',
 		'exclude_links' => false,
 		'exclude_numbered' => false,
@@ -54,10 +55,23 @@ function nichan_dead_parse_boards($raw) {
 	$parts = preg_split('/[\s,;\/]+/', strtolower((string)$raw), -1, PREG_SPLIT_NO_EMPTY);
 	$out = array();
 	foreach ($parts as $b) {
-		if (preg_match('/^[a-z0-9]{1,12}$/', $b) && !in_array($b, $out, true))
+		if (preg_match('/^[a-z0-9_-]{1,24}$/', $b) && !in_array($b, $out, true))
 			$out[] = $b;
 	}
 	return $out;
+}
+
+function nichan_dead_source_key($site, $board) {
+	return $site === '8kun' ? ('8kun:' . $board) : $board;
+}
+
+function nichan_dead_source_label($srcBoard) {
+	$srcBoard = (string)$srcBoard;
+	if (strpos($srcBoard, '8kun:') === 0)
+		return '8kun /' . substr($srcBoard, 5) . '/';
+	if (strpos($srcBoard, '4chan:') === 0)
+		return '4chan /' . substr($srcBoard, 6) . '/';
+	return '4chan /' . $srcBoard . '/';
 }
 
 function nichan_dead_parse_banned_words($raw) {
@@ -82,6 +96,7 @@ function nichan_dead_settings($uri = NICHAN_DEAD_BOARD) {
 	$modName = nichan_setting('dead_mod_name_' . $uri);
 	$modMessage = nichan_setting('dead_revive_message_' . $uri);
 	$srcBoards = nichan_setting('dead_4chan_boards_' . $uri);
+	$src8kunBoards = nichan_setting('dead_8kun_boards_' . $uri);
 
 	return array(
 		'enabled' => $enabled,
@@ -92,6 +107,7 @@ function nichan_dead_settings($uri = NICHAN_DEAD_BOARD) {
 		'mod_name' => $modName !== null ? (string)$modName : $d['mod_name'],
 		'mod_message' => ($modMessage !== null && trim((string)$modMessage) !== '') ? (string)$modMessage : $d['mod_message'],
 		'src_boards' => $srcBoards !== null ? (string)$srcBoards : $d['src_boards'],
+		'src_8kun_boards' => $src8kunBoards !== null ? (string)$src8kunBoards : $d['src_8kun_boards'],
 		'banned_words' => (string)nichan_setting('dead_banned_words_' . $uri, $d['banned_words']),
 		'exclude_links' => nichan_setting('dead_exclude_links_' . $uri, '0') === '1',
 		'exclude_numbered' => nichan_setting('dead_exclude_numbered_' . $uri, '0') === '1',

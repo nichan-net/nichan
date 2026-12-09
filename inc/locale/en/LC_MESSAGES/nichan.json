@@ -220,6 +220,7 @@
       "even when the site is closed": "even when the site is closed",
       " s)": " s)",
       "Edit image": "Edit image",
+      "Memeify": "Memeify",
       "Captcha is temporarily unavailable.": "Captcha is temporarily unavailable.",
       "Tree view": "Tree view",
       "Select": "Select",
@@ -504,6 +505,30 @@
       "Tolerance": "Tolerance",
       "Undo": "Undo",
       "Width": "Width"
+    },
+    "dm": {
+      "title": "Demotivator or meme",
+      "modeLegend": "Mode",
+      "demotivator": "Demotivator",
+      "meme": "Meme",
+      "dmTitle": "Title",
+      "dmTitlePh": "TITLE",
+      "dmSubtitle": "Caption",
+      "dmSubtitlePh": "Smaller text below the title",
+      "memeTop": "Top text",
+      "memeBottom": "Bottom text",
+      "watermark": "watermark “%s”",
+      "loading": "Loading…",
+      "empty": "The result will appear here",
+      "loadError": "Could not open this image.",
+      "attach": "Attach to post",
+      "save": "Save image",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyError": "The browser did not allow copying the image.",
+      "close": "Close",
+      "openError": "Could not open the meme maker. Try again.",
+      "bufferError": "Could not store the image in the buffer. Save the PNG and attach it manually."
     },
     "time": {
       "units": {
