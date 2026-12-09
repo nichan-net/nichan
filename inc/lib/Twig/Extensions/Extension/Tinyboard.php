@@ -70,7 +70,9 @@ class Twig_Extensions_Extension_Tinyboard extends Twig_Extension
 			new Twig_SimpleFunction('nichan_archived', 'nichan_archived'),
 			new Twig_SimpleFunction('nichan_bump_remaining', 'nichan_bump_remaining'),
 			new Twig_SimpleFunction('nichan_continuation', 'nichan_continuation'),
-			new Twig_SimpleFunction('nichan_continuation_of', 'nichan_continuation_of')
+			new Twig_SimpleFunction('nichan_continuation_of', 'nichan_continuation_of'),
+			new Twig_SimpleFunction('nichan_board_bot_threads_only', 'nichan_board_bot_threads_only'),
+			new Twig_SimpleFunction('nichan_board_archive_enabled', 'nichan_board_archive_enabled')
 		);
 	}
 	

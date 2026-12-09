@@ -76,10 +76,17 @@
 			if (!$limit || !$boards) return array();
 			$parts = array();
 			foreach ($boards as $b) {
+				$botOnly = nichan_board_bot_threads_only($b['uri']);
+				if ($botOnly && $front['images_op'])
+					continue;
+				$extra = $front['images_op']
+					? 'AND thread IS NULL'
+					: ($botOnly ? "AND thread IS NOT NULL AND (capcode IS NULL OR capcode = '')" : '');
 				$parts[] = sprintf("(SELECT id, thread, slug, time, subject, body_nomarkup, files, '%s' AS board
 					FROM ``posts_%s`` WHERE files IS NOT NULL %s ORDER BY time DESC, id DESC LIMIT %d)",
-					$b['uri'], $b['uri'], $front['images_op'] ? 'AND thread IS NULL' : '', $limit * 5 + 5);
+					$b['uri'], $b['uri'], $extra, $limit * 5 + 5);
 			}
+			if (!$parts) return array();
 			$result = query(implode(' UNION ALL ', $parts) . ' ORDER BY time DESC, id DESC, board LIMIT ' . ($limit * 5 + 5)) or error(db_error());
 			$images = array();
 			while (count($images) < $limit && ($post = $result->fetch(PDO::FETCH_ASSOC))) {

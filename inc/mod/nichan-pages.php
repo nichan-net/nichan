@@ -2023,3 +2023,110 @@ function mod_nichan_site() {
 		'token' => make_secure_link_token('nichan-site'),
 	));
 }
+
+// mod.php?/nichan-dead: Dead Internet (/dead/) board, automod notice, 4chan parser filters & revival limits.
+function mod_nichan_dead() {
+	global $config;
+	if (!hasPermission($config['mod']['nichan_front']) || !hasPermission($config['mod']['nichan_board_visibility']))
+		error($config['error']['noaccess']);
+
+	$uri = NICHAN_DEAD_BOARD;
+	$defaults = nichan_dead_defaults();
+
+	if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+		$enabled = !empty($_POST['enabled']);
+		$title = trim((string)($_POST['title'] ?? ''));
+		if ($title === '')
+			$title = $defaults['title'];
+		$title = mb_substr($title, 0, 120);
+
+		$subtitle = trim((string)($_POST['subtitle'] ?? ''));
+		$subtitle = mb_substr($subtitle, 0, 255);
+
+		$modName = trim((string)($_POST['mod_name'] ?? ''));
+		$modName = mb_substr($modName, 0, 35);
+
+		$modMessage = trim((string)($_POST['mod_message'] ?? ''));
+		if ($modMessage === '')
+			$modMessage = $defaults['mod_message'];
+		$modMessage = mb_substr($modMessage, 0, 250);
+
+		$parsedBoards = nichan_dead_parse_boards((string)($_POST['src_boards'] ?? ''));
+		$srcBoards = implode(', ', $parsedBoards);
+
+		$bannedWords = trim(str_replace("\r", '', (string)($_POST['banned_words'] ?? '')));
+		$excludeLinks = !empty($_POST['exclude_links']) ? '1' : '0';
+		$excludeNumbered = !empty($_POST['exclude_numbered']) ? '1' : '0';
+		$excludeGenerals = !empty($_POST['exclude_generals']) ? '1' : '0';
+
+		$minReplies = max(1, min(500, (int)($_POST['min_replies'] ?? $defaults['min_replies'])));
+		$minAuthors = max(1, min(100, (int)($_POST['min_authors'] ?? $defaults['min_authors'])));
+		$staleDays = max(1, min(365, (int)($_POST['stale_days'] ?? $defaults['stale_days'])));
+
+		nichan_lock_board_access_files();
+		$deadLock = nichan_dead_lock($uri);
+		if ($enabled || getBoardInfo($uri)) {
+			if (!getBoardInfo($uri))
+				nichan_dead_ensure_board($uri, $title, $subtitle);
+			$vis = $enabled ? NICHAN_VISIBILITY_PUBLIC : NICHAN_VISIBILITY_ADMINS;
+			if (!$enabled) nichan_protect_board_files($uri);
+			$q = prepare('UPDATE ``boards`` SET `title` = :t, `subtitle` = :s, `visibility` = :v WHERE `uri` = :u');
+			$q->bindValue(':t', $title);
+			$q->bindValue(':s', $subtitle);
+			$q->bindValue(':v', $vis, PDO::PARAM_INT);
+			$q->bindValue(':u', $uri);
+			$q->execute() or error(db_error($q));
+		}
+
+		nichan_set_setting('dead_enabled_' . $uri, $enabled ? '1' : '0');
+		nichan_set_setting('bot_threads_only_' . $uri, '1');
+		nichan_set_setting('no_archive_' . $uri, '1');
+		if (nichan_setting('dead_revive_target_' . $uri) === null)
+			nichan_set_setting('dead_revive_target_' . $uri, $defaults['target']);
+		nichan_set_setting('dead_mod_name_' . $uri, $modName);
+		nichan_set_setting('dead_revive_message_' . $uri, $modMessage);
+		nichan_set_setting('dead_4chan_boards_' . $uri, $srcBoards);
+		nichan_set_setting('dead_banned_words_' . $uri, $bannedWords);
+		nichan_set_setting('dead_exclude_links_' . $uri, $excludeLinks);
+		nichan_set_setting('dead_exclude_numbered_' . $uri, $excludeNumbered);
+		nichan_set_setting('dead_exclude_generals_' . $uri, $excludeGenerals);
+		nichan_set_setting('dead_revive_replies_' . $uri, (string)$minReplies);
+		nichan_set_setting('dead_revive_authors_' . $uri, (string)$minAuthors);
+		nichan_set_setting('dead_stale_days_' . $uri, (string)$staleDays);
+
+		if ($config['cache']['enabled']) {
+			cache::delete('all_boards');
+			cache::delete('all_boards_uri');
+			cache::delete('board_' . $uri);
+		}
+		unset($GLOBALS['_nichan_board_info_cache'][$uri]);
+		nichan_settings_cache_clear();
+
+		nichan_write_board_access_files();
+		nichan_write_posting_status_files();
+		nichan_stats_flush();
+		if (openBoard($uri))
+			buildIndex();
+		rebuildThemes('all');
+		modLog('Changed Dead Internet (/' . $uri . '/) settings');
+
+		header('Location: ?/nichan-dead', true, $config['redirect_http']);
+		return;
+	}
+
+	$values = nichan_dead_settings($uri);
+	$imports = array();
+	if (nichan_table_engine('nichan_dead_imports') !== null) {
+		$q = query('SELECT * FROM ``nichan_dead_imports`` ORDER BY `id` DESC LIMIT 15');
+		if ($q)
+			$imports = $q->fetchAll(PDO::FETCH_ASSOC);
+	}
+
+	mod_page('Dead Internet', 'mod/nichan_dead.html', array(
+		'values' => $values,
+		'defaults' => $defaults,
+		'imports' => $imports,
+		'board_exists' => (bool)getBoardInfo($uri),
+		'token' => make_secure_link_token('nichan-dead'),
+	));
+}

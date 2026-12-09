@@ -1,0 +1,86 @@
+<form method="post" action="?/nichan-dead" class="na-form">
+	<input type="hidden" name="token" value="{{ token }}">
+
+	<fieldset>
+		<legend>Дошка /{{ values.uri|e }}/</legend>
+		<label class="na-check">
+			<input type="checkbox" name="enabled" value="1"{% if values.enabled %} checked{% endif %}>
+			<strong>Увімкнути дошку /{{ values.uri|e }}/</strong>
+		</label>
+		<p class="unimportant">Коли вимкнено — дошка схована від відвідувачів, прибрана з меню й стрічок, а бот не імпортує нові нитки. Створювати нитки на ній завжди може лише бот; старі нитки після 10 сторінок видаляються без архіву.</p>
+
+		<label>Назва дошки
+			<input type="text" name="title" value="{{ values.title|e }}" placeholder="{{ defaults.title|e }}" maxlength="120">
+		</label>
+		<label>Опис (підзаголовок) дошки
+			<input type="text" name="subtitle" value="{{ values.subtitle|e }}" placeholder="{{ defaults.subtitle|e }}" maxlength="255">
+		</label>
+	</fieldset>
+
+	<fieldset>
+		<legend>Автомодератор і ліміти оживання</legend>
+		<label>Ім’я автомодератора <span class="unimportant">(лише для /{{ values.uri|e }}/; якщо порожнє — ім’я аноніма)</span>
+			<input type="text" name="mod_name" value="{{ values.mod_name|e }}" placeholder="{{ defaults.mod_name|e }}" maxlength="35">
+		</label>
+		<label>Повідомлення автомодератора про перенесення <span class="unimportant">(лише для /{{ values.uri|e }}/)</span>
+			<input type="text" name="mod_message" value="{{ values.mod_message|e }}" placeholder="{{ defaults.mod_message|e }}" maxlength="250">
+		</label>
+		<p class="unimportant">Плейсхолдер <code>%s</code> замінюється на клікабельне посилання на нову нитку, наприклад <code>&gt;&gt;&gt;/{{ values.target|e }}/12345</code>.</p>
+
+		<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:8px">
+			<label style="flex:1;min-width:160px">Мінімум відповідей для перенесення в /{{ values.target|e }}/
+				<input type="number" name="min_replies" min="1" max="500" value="{{ values.min_replies }}">
+			</label>
+			<label style="flex:1;min-width:160px">Мінімум різних людей (унікальних IP)
+				<input type="number" name="min_authors" min="1" max="100" value="{{ values.min_authors }}">
+			</label>
+			<label style="flex:1;min-width:160px">Видаляти порожні нитки через (днів)
+				<input type="number" name="stale_days" min="1" max="365" value="{{ values.stale_days }}">
+			</label>
+		</div>
+	</fieldset>
+
+	<fieldset>
+		<legend>Парсинг 4chan і фільтри</legend>
+		<label>Дошки 4chan для парсингу <span class="unimportant">(через кому або пробіл, без слешів)</span>
+			<input type="text" name="src_boards" value="{{ values.src_boards|e }}" placeholder="{{ defaults.src_boards|e }}">
+		</label>
+
+		<label class="na-check">
+			<input type="checkbox" name="exclude_links" value="1"{% if values.exclude_links %} checked{% endif %}>
+			Виключати з парсингу треди з посиланнями
+		</label>
+		<label class="na-check">
+			<input type="checkbox" name="exclude_numbered" value="1"{% if values.exclude_numbered %} checked{% endif %}>
+			Виключати номерні треди <span class="unimportant">(типу <code>#7</code>, <code>№ 7</code>, <code>Thread 7</code>, <code>Part 7</code>)</span>
+		</label>
+		<label class="na-check">
+			<input type="checkbox" name="exclude_generals" value="1"{% if values.exclude_generals %} checked{% endif %}>
+			Виключати General-треди <span class="unimportant">(типу <code>/vcg/ — Загальне про…</code>, <code>General</code>, <code>Megathread</code>)</span>
+		</label>
+
+		<label style="margin-top:10px">Заборонені слова <span class="unimportant">(по одному слову або фразі на рядок; перевіряються і в оригіналі 4chan, і після перекладу)</span>
+			<textarea name="banned_words" rows="5" placeholder="crypto&#10;nft&#10;raid">{{ values.banned_words|e }}</textarea>
+		</label>
+	</fieldset>
+
+	<p><input type="submit" value="Зберегти"></p>
+	<p class="unimportant">Скрипт бота для cron: <code>php tools/nichan-dead-bot.php --count=1</code></p>
+</form>
+
+{% if imports|length > 0 %}
+<fieldset style="margin-top:18px">
+	<legend>Останні імпортовані нитки</legend>
+	<table class="modlog" style="width:100%">
+		<tr><th>Джерело (4chan)</th><th>Нитка на /{{ values.uri|e }}/</th><th>Статус</th><th>Імпортовано</th></tr>
+		{% for row in imports %}
+		<tr>
+			<td>/{{ row.src_board|e }}/#{{ row.src_thread }}</td>
+			<td><a href="/{{ row.dest_board|e }}/res/{{ row.dest_thread }}.html">/{{ row.dest_board|e }}/{{ row.dest_thread }}</a></td>
+			<td>{% if row.revived_thread %}Ожила в <a href="/{{ row.revived_board|e }}/res/{{ row.revived_thread }}.html">&gt;&gt;&gt;/{{ row.revived_board|e }}/{{ row.revived_thread }}</a>{% else %}Очікує{% endif %}</td>
+			<td style="white-space:nowrap">{{ row.imported_at|ldate('d.m.Y H:i') }}</td>
+		</tr>
+		{% endfor %}
+	</table>
+</fieldset>
+{% endif %}

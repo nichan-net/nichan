@@ -47,6 +47,7 @@ require_once 'inc/nichan-site.php';
 require_once 'inc/nichan-api.php';
 require_once 'inc/nichan-translate.php';
 require_once 'inc/nichan-notify.php';
+require_once 'inc/nichan-dead.php';
 @include_once 'inc/lib/parsedown/Parsedown.php'; // fail silently, this isn't a critical piece of code
 
 if (!extension_loaded('gettext')) {
@@ -1424,8 +1425,9 @@ function deletePost_now($id, $error_if_doesnt_exist=true, $rebuild_after=true) {
 function clean($pid = false) {
 	global $board, $config;
 
-	// nichan: threads past the last page go to the archive instead of being deleted (inc/nichan-threads.php)
-	if (nichan_archive_pages() > 0) {
+	// nichan: threads past the last page go to the archive instead of being deleted (inc/nichan-threads.php),
+	// unless the board disables archiving (e.g. /dead/ deletes after max_pages without archiving).
+	if (nichan_board_archive_enabled($board['uri'])) {
 		nichan_archive_run($board['uri']);
 		return;
 	}

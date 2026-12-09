@@ -86,7 +86,7 @@ function nichan_api_error($message) {
 		'fileexistsinthread' => array(409, 'duplicate_file'), 'muted' => array(403, 'muted'),
 		'unoriginal' => array(409, 'unoriginal'), 'spamword' => array(400, 'spam'), 'bot' => array(400, 'bad_request'),
 	);
-	static $ours = array('captcha' => 400, 'captcha_unavailable' => 503, 'flood' => 429, 'threads_paused' => 429, 'closed' => 403, 'country' => 403, 'tor_restricted' => 403);
+	static $ours = array('captcha' => 400, 'captcha_unavailable' => 503, 'flood' => 429, 'threads_paused' => 429, 'closed' => 403, 'bot_threads_only' => 403, 'country' => 403, 'tor_restricted' => 403);
 
 	$text = nichan_api_text($message);
 	$extra = array();

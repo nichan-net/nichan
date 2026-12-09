@@ -10,7 +10,7 @@
 
 defined('TINYBOARD') or exit;
 
-define('NICHAN_SCHEMA_VERSION', 25);
+define('NICHAN_SCHEMA_VERSION', 26);
 
 // Board visibility levels (``boards``.`visibility`).
 define('NICHAN_VISIBILITY_PUBLIC', 0);
@@ -481,8 +481,24 @@ function nichan_migrate($verbose = false) {
 		'nichan_word_filters', 'nichan_post_log', 'nichan_cooldowns', 'nichan_rate',
 		'nichan_push_subs', 'nichan_push_posts', 'nichan_opmarks', 'nichan_archive',
 		'nichan_continuations', 'nichan_pending', 'nichan_online', 'nichan_translations',
-		'nichan_translate_use', 'nichan_rate_counter', 'nichan_link_alerts'
+		'nichan_translate_use', 'nichan_rate_counter', 'nichan_link_alerts', 'nichan_dead_imports'
 	);
+
+	// v26: Dead Internet (/dead/) 4chan bot import tracking & revival history.
+	query('CREATE TABLE IF NOT EXISTS ``nichan_dead_imports`` (
+		`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		`src_board` VARCHAR(32) CHARACTER SET ascii NOT NULL,
+		`src_thread` BIGINT UNSIGNED NOT NULL,
+		`dest_board` VARCHAR(58) NOT NULL,
+		`dest_thread` INT UNSIGNED NOT NULL,
+		`revived_board` VARCHAR(58) NULL,
+		`revived_thread` INT UNSIGNED NULL,
+		`imported_at` INT UNSIGNED NOT NULL,
+		`revived_at` INT UNSIGNED NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `src` (`src_board`, `src_thread`),
+		KEY `dest` (`dest_board`, `dest_thread`)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci') or error(db_error());
 	$board_uris = array();
 	$bq = query('SELECT `uri` FROM ``boards``');
 	if ($bq) {

@@ -334,7 +334,6 @@ case 'boards':
 	}
 	if ($base_boards === null) {
 		$base_boards = array();
-		$archive_available = nichan_archive_pages() > 0;
 		foreach (nichan_boards_for(false) as $b) {
 			if (!openBoard($b['uri']))
 				continue;
@@ -366,6 +365,8 @@ case 'boards':
 				'subtitle' => isset($b['subtitle']) && $b['subtitle'] !== '' ? $b['subtitle'] : null,
 				'lang' => $board_lang,
 				'closed' => $closed ? nichan_posting_closed_message($closed, $board_lang) : null,
+				'bot_threads_only' => nichan_board_bot_threads_only($uri),
+				'no_archive' => nichan_board_no_archive($uri),
 				'captcha' => null,
 				'anonymous' => (string)$config['anonymous'],
 				'name_field' => empty($config['field_disable_name']),
@@ -383,7 +384,7 @@ case 'boards':
 				'flag_images' => $images,
 				'geo' => $geo ? array('mode' => $geo == 2 ? 'detailed' : 'country', 'optional' => !nichan_board_geo_required($uri)) : null,
 				'fate' => nichan_board_fate_on($uri),
-				'archiveAvailable' => $archive_available,
+				'archiveAvailable' => nichan_board_archive_enabled($uri),
 			);
 		}
 		if ($use_apcu)

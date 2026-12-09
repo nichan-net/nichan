@@ -101,6 +101,9 @@
 
     {% include 'posting_closed.html' %}
     {% if not no_post_form %}
+    {% if nichan_board_bot_threads_only(board.uri) %}
+    <div class="nichan-thread-note" style="text-align:center;margin:10px auto">Нитки на цій дошці створює лише бот. Відкрийте будь-яку нитку, щоб відповісти.</div>
+    {% else %}
     <div class="createbutton">
         <center><a href="javascript:unhide('hiddenform');">[
                 {{ nichan_t('Create thread')|e }}
@@ -108,7 +111,8 @@
     </div>
     <div id="hiddenform" class="hidden"> 
 		    {% include 'post_form.html' %}
-    </div> 
+    </div>
+    {% endif %}
     {% endif %}
 
 
@@ -125,7 +129,7 @@
 	<hr />
 		{% if config.catalog_link and not no_post_form %}
 		 |  <a href="{{ config.root }}{{ board.dir }}{{ config.catalog_link }}">{{ nichan_t('Catalog')|e }}</a>
-		 |  <a href="{{ config.root }}{{ board.dir }}archive.html">{{ nichan_t('Archive')|e }}</a>
+		 {% if nichan_board_archive_enabled(board.uri) %}|  <a href="{{ config.root }}{{ board.dir }}archive.html">{{ nichan_t('Archive')|e }}</a>{% endif %}
 		{# the board's look (js/nichan.js: setupBoardView), remembered in the browser #}
 		<span class="nichan-view-switch" style="display:none"> |  {{ nichan_t('View')|e }}: <a href="javascript:void(0)" class="nichan-view-toggle"></a></span>
 		{# «Хто тут?»: shown by js/nichan.js when someone else is on the board too #}
@@ -160,7 +164,7 @@
                 [ {% for page in pages %}{% if page.selected %}<span aria-current="page">{{ page.num }}</span>{% else %}<a href="{{ page.link|e }}">{{ page.num }}</a>{% endif %}{% if not loop.last %} / {% endif %}{% endfor %} ]
                 {% set next_label = nichan_t('Next') %}
                 {% if pages[current + 1] is defined %}<a rel="next" href="{{ pages[current + 1].link|e }}">{{ next_label }}</a>{% else %}<span aria-disabled="true">{{ next_label }}</span>{% endif %}
-                {% if config.catalog_link and not no_post_form %} | <a href="{{ config.root }}{{ board.dir }}{{ config.catalog_link }}">{{ nichan_t('Catalog')|e }}</a> | <a href="{{ config.root }}{{ board.dir }}archive.html">{{ nichan_t('Archive')|e }}</a>{% endif %}
+                {% if config.catalog_link and not no_post_form %} | <a href="{{ config.root }}{{ board.dir }}{{ config.catalog_link }}">{{ nichan_t('Catalog')|e }}</a>{% if nichan_board_archive_enabled(board.uri) %} | <a href="{{ config.root }}{{ board.dir }}archive.html">{{ nichan_t('Archive')|e }}</a>{% endif %}{% endif %}
             </nav>{% endif %}
             {% if not no_post_form %}
             {% set en = config.locale starts with 'en' %}

@@ -17,6 +17,8 @@ if (nichan_archive_pages() < 1)
 foreach (listBoards() as $b) {
 	if (!empty($opts['board']) && $b['uri'] !== $opts['board'])
 		continue;
+	if (!nichan_board_archive_enabled($b['uri']))
+		continue;
 	openBoard($b['uri']);
 	$n = nichan_archive_run($b['uri'], null);
 	nichan_archive_build_page($b['uri']);

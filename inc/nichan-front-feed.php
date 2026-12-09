@@ -96,11 +96,16 @@ function recent_feed_posts($boards, $limit) {
 		$parts = array();
 		foreach ($boards as $b) {
 			$uri = $b['uri'];
-			$where = '';
+			$conds = array();
+			if (nichan_board_bot_threads_only($uri)) {
+				// On bot-only boards (/dead/), only human replies appear in "Нові дописи" — never bot OPs or automod stubs.
+				$conds[] = "p.thread IS NOT NULL AND (p.capcode IS NULL OR p.capcode = '')";
+			}
 			if ($cursor !== null) {
 				$op = strcmp($uri, $cursor['board']) > 0 ? '<=' : '<';
-				$where = sprintf('WHERE (p.time, p.id) %s (%d, %d)', $op, $cursor['time'], $cursor['id']);
+				$conds[] = sprintf('(p.time, p.id) %s (%d, %d)', $op, $cursor['time'], $cursor['id']);
 			}
+			$where = $conds ? ('WHERE ' . implode(' AND ', $conds)) : '';
 			$parts[] = sprintf("(SELECT p.id, p.thread, p.time, p.body, p.body_nomarkup, p.files, p.subject,
 				CASE WHEN p.thread IS NULL THEN p.subject ELSE op.subject END AS thread_subject,
 				CASE WHEN p.thread IS NULL THEN p.slug ELSE op.slug END AS thread_slug, '%s' AS board

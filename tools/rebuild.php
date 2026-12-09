@@ -80,7 +80,8 @@ foreach($boards as $_board) {
 	if(!$options['quiet'])
 		echo "Creating index pages...\n";
 	buildIndex();
-	nichan_archive_build_page($_board['uri']);
+	if (nichan_board_archive_enabled($_board['uri']))
+		nichan_archive_build_page($_board['uri']);
 	
 	if($options['quick'])
 		continue; // do no more

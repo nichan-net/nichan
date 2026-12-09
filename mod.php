@@ -104,6 +104,7 @@ $pages = array(
 	'/nichan-archive'			=> 'secure_POST nichan_archive_settings',	// archive pages setting and every board's archive
 	'/nichan-countries'			=> 'secure_POST nichan_countries',	// posting closed by country, with own messages
 	'/nichan-site'				=> 'secure_POST nichan_site',		// the site's name, address, menu links
+	'/nichan-dead'				=> 'secure_POST nichan_dead',		// Dead Internet (/dead/) board & 4chan bot settings
 	'/nichan-modstats(?:/(\d+))?'		=> 'nichan_modstats',		// moderation statistics
 	'/nichan-visits(?:/(all))?'		=> 'nichan_visits',		// threads by visitors in the last 24 hours
 	'/nichan-banners'			=> 'secure_POST nichan_banners',	// galleries of banners and their boards

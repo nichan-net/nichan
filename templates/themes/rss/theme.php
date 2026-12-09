@@ -31,8 +31,10 @@
 			$excluded = explode(' ', $settings['exclude']);
 			$selects = array();
 			foreach (nichan_boards_for(false) as $b) {
-				if (!in_array($b['uri'], $excluded, true) && $limit)
-					$selects[] = sprintf("(SELECT `id`, `thread`, `time`, `body`, '%s' AS `board` FROM ``posts_%s`` ORDER BY `time` DESC LIMIT %d)", $b['uri'], $b['uri'], $limit);
+				if (!in_array($b['uri'], $excluded, true) && $limit) {
+					$extra = nichan_board_bot_threads_only($b['uri']) ? "WHERE `thread` IS NOT NULL AND (`capcode` IS NULL OR `capcode` = '')" : '';
+					$selects[] = sprintf("(SELECT `id`, `thread`, `time`, `body`, '%s' AS `board` FROM ``posts_%s`` %s ORDER BY `time` DESC LIMIT %d)", $b['uri'], $b['uri'], $extra, $limit);
+				}
 			}
 			// Only the newest $limit rows of any board can appear in this feed.
 			$query = null;

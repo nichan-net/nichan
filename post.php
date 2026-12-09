@@ -301,6 +301,9 @@ if (isset($_POST['delete'])) {
 		error($config['error']['noboard']);
 	if (($closed = nichan_posting_closed($board['uri'])) && !$staff && nichan_api_code('closed'))
 		error(nichan_posting_closed_message($closed));
+	if ($post['op'] && nichan_board_bot_threads_only($board['uri']) && nichan_api_code('bot_threads_only'))
+		error('На цій дошці нитки створює лише бот.');
+
 
 	$is_tor = nichan_is_tor_request();
 	if ($is_tor) {
@@ -1005,6 +1008,18 @@ if (isset($_POST['delete'])) {
 		nichan_premod_respond($pending_id, $pending_token, $post);
 	}
 
+	$deadLock = null;
+	if (!$post['op'] && nichan_board_bot_threads_only($board['uri'])) {
+		// Recheck under the same lock as pruning and revival, after upload validation.
+		$deadLock = nichan_dead_lock($board['uri']);
+		$q = prepare(sprintf('SELECT locked FROM ``posts_%s`` WHERE id = ? AND thread IS NULL', $board['uri']));
+		$q->execute(array($post['thread'])) or error(db_error($q));
+		$locked = $q->fetchColumn();
+		if ($locked === false || ($locked && !hasPermission($config['mod']['postinlocked'], $board['uri']))) {
+			undoImage($post);
+			error($locked === false ? $config['error']['nonexistant'] : $config['error']['locked']);
+		}
+	}
 	$post['id'] = $id = post($post);
 	if ($post['nichan_opmark'])
 		nichan_opmark_save($board['uri'], $id, $_SERVER['REMOTE_ADDR'], $post['password']);
@@ -1085,6 +1100,14 @@ if (isset($_POST['delete'])) {
 	// "create a continuation" of a thread at the reply limit: the two threads link to each other
 	if ($post['op'] && !empty($_POST['nichan_continues']))
 		nichan_continuation_save($board['uri'], (int)$_POST['nichan_continues'], $id);
+
+	// Dead Internet (/dead/): once a bot thread gets enough human replies, move it to /b/ and leave a stub.
+	$revived = !$post['op'] ? nichan_dead_maybe_revive($board['uri'], $post['thread'], $id, $deadLock) : null;
+	if ($deadLock) fclose($deadLock);
+	if ($revived) {
+		$redirect = $revived['url'];
+		$noko = true;
+	}
 	
 	if ($config['syslog'])
 		_syslog(LOG_INFO, 'New post: /' . $board['dir'] . $config['dir']['res'] .
@@ -1094,17 +1117,28 @@ if (isset($_POST['delete'])) {
 
 	if (defined('NICHAN_API')) {
 		header('Content-Type: application/json; charset=utf-8');
-		echo json_encode(array('ok' => true, 'board' => $board['uri'], 'id' => (int)$id,
-			'thread' => (int)($post['op'] ? $id : $post['thread']), 'url' => $redirect));
+		$api_res = array(
+			'ok' => true,
+			'board' => $revived ? $revived['board'] : $board['uri'],
+			'id' => (int)($revived ? $revived['post'] : $id),
+			'thread' => (int)($revived ? $revived['thread'] : ($post['op'] ? $id : $post['thread'])),
+			'url' => $redirect,
+		);
+		if ($revived)
+			$api_res['revived'] = true;
+		echo json_encode($api_res);
 	} elseif (!isset($_POST['json_response'])) {
 		header('Location: ' . $redirect, true, $config['redirect_http']);
 	} else {
 		header('Content-Type: text/json; charset=utf-8');
-		echo json_encode(array(
+		$json_res = array(
 			'redirect' => $redirect,
 			'noko' => $noko,
-			'id' => $id
-		));
+			'id' => $revived ? $revived['post'] : $id
+		);
+		if ($revived)
+			$json_res['revived'] = true;
+		echo json_encode($json_res);
 	}
 	
 	$finish_response = function () {
@@ -1116,6 +1150,11 @@ if (isset($_POST['delete'])) {
 	// When redirecting straight into the already-built thread (noko), send the response now and rebuild indexes in the background.
 	if ($noko)
 		$finish_response();
+
+	if ($revived) {
+		event('post-after', $post);
+		exit;
+	}
 
 	if ($config['try_smarter'] && $post['op'])
 		$build_pages = range(1, $config['max_pages']);

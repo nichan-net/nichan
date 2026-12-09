@@ -41,6 +41,7 @@
 		{% if mod|hasPermission(config.mod.nichan_filters) %}{{ m.item('nichan-archive', 'Архів ниток', 'archive', current) }}{% endif %}
 		{% if mod|hasPermission(config.mod.nichan_front) %}{{ m.item('nichan-front', 'Головна сторінка', 'home', current) }}{% endif %}
 		{% if mod|hasPermission(config.mod.nichan_front) %}{{ m.item('nichan-site', 'Сайт: назва й меню', 'id-card-o', current) }}{% endif %}
+		{% if mod|hasPermission(config.mod.nichan_front) and mod|hasPermission(config.mod.nichan_board_visibility) %}{{ m.item('nichan-dead', 'Dead Internet', 'terminal', current) }}{% endif %}
 		{% if mod|hasPermission(config.mod.nichan_edit_faq) or ('*' in mod.boards and mod|hasPermission(config.mod.edit_pages)) %}{{ m.item('edit_pages', 'Статичні сторінки', 'file-text-o', current) }}{% endif %}
 		{% if mod|hasPermission(config.mod.news) or mod|hasPermission(config.mod.nichan_news_archive) %}{{ m.item('edit_news', 'Новини', 'newspaper-o', current) }}{% endif %}
 		{% if mod|hasPermission(config.mod.themes) %}{{ m.item('themes', 'Теми', 'paint-brush', current) }}{% endif %}

@@ -61,6 +61,8 @@ $active = array();
 $summary_only = ($_GET['summary'] ?? '') === '1';
 foreach (nichan_stats_boards() as $uri => $title) {
 	$uri = (string)$uri;
+	if (nichan_board_bot_threads_only($uri))
+		continue;
 	$recent = nichan_stats_cached('since-' . $uri, 86400, function () use ($uri) {
 		return nichan_since_board_snapshot($uri);
 	}, false, nichan_board_activity_revision($uri));
