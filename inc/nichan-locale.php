@@ -72,3 +72,9 @@ function nichan_plural_category($n, $locale) {
 	}
 	return $n === 1 ? 'one' : 'other';
 }
+
+function nichan_file_count($count, $locale) {
+	$count = (int)$count;
+	$forms = nichan_catalog($locale)['fileCount'];
+	return sprintf($forms[nichan_plural_category($count, $locale)] ?? $forms['other'], $count);
+}

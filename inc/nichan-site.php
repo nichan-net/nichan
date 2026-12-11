@@ -22,7 +22,7 @@ function nichan_site_defaults() {
 		'home_subtitle' => 'Спілкування без реєстрації та обмежень',
 		'tagline' => 'Український анонімний іміджборд',
 		'tagline_en' => 'the Ukrainian anonymous imageboard',
-		'description' => 'Місце для спілкування без реєстрації і обмежень!',
+		'description' => 'Нічан — український іміджборд, портал для спілкування без реєстрації. Говоріть вільно та анонімно на будь-які теми у місці, відкритому для будь-якої точки зору.',
 		'public_url' => $public_url,
 
 		'menu' => '',
@@ -45,7 +45,7 @@ function nichan_footer($config = array(), $lang = null) {
 	$escape = function ($v) { return htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); };
 	ob_start();
 	?>
-<footer class="portal-foot"><div class="nichan-footer-inner">
+<footer class="portal-foot"><div class="nichan-footer-inner" data-nosnippet>
 	<div class="nichan-footer-copy">
 		<div>
 			<?php foreach ($lines as $line): ?>

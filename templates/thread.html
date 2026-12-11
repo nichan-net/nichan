@@ -14,7 +14,7 @@
 	{% set meta_thumb = thread.files.0.thumb|default('') %}
 	{% set meta_image = meta_thumb and meta_thumb != 'spoiler' and meta_thumb != 'file' and thread.files.0.file != 'deleted'
 		? config.nichan_public_url ~ nichan_media_url(config.root ~ board.dir ~ config.dir.thumb, meta_thumb)
-		: config.nichan_public_url ~ config.root ~ 'static/app/icon-512.png' %}
+		: config.nichan_public_url ~ config.root ~ 'static/nichan_512.png' %}
 	<title>{{ meta_subject|e }} — {{ board.url }} — {{ (config.locale starts with 'en' ? config.nichan_site.name_en : config.nichan_site.name)|e }}</title>
 	{% if board.uri is defined and board.uri and nichan_board_bot_threads_only(board.uri) %}<meta name="robots" content="noindex, follow" />{% endif %}
 	<meta name="description" content="{{ (meta_desc ?: meta_subject)|e }}" />

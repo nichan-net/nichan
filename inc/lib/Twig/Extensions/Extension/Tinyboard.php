@@ -56,6 +56,7 @@ class Twig_Extensions_Extension_Tinyboard extends Twig_Extension
 			new Twig_SimpleFunction('nichan_default_capcode', 'nichan_default_capcode'),
 			new Twig_SimpleFunction('nichan_language', 'nichan_language'),
 			new Twig_SimpleFunction('nichan_t', 'nichan_template_message', array('needs_context' => true)),
+			new Twig_SimpleFunction('nichan_file_count', 'nichan_file_count'),
 			new Twig_SimpleFunction('nichan_asset', 'nichan_asset'),
 			new Twig_SimpleFunction('nichan_bundle', 'nichan_bundle'),
 			new Twig_SimpleFunction('nichan_stickers', 'nichan_stickers'),
@@ -72,7 +73,8 @@ class Twig_Extensions_Extension_Tinyboard extends Twig_Extension
 			new Twig_SimpleFunction('nichan_continuation', 'nichan_continuation'),
 			new Twig_SimpleFunction('nichan_continuation_of', 'nichan_continuation_of'),
 			new Twig_SimpleFunction('nichan_board_bot_threads_only', 'nichan_board_bot_threads_only'),
-			new Twig_SimpleFunction('nichan_board_archive_enabled', 'nichan_board_archive_enabled')
+			new Twig_SimpleFunction('nichan_board_archive_enabled', 'nichan_board_archive_enabled'),
+			new Twig_SimpleFunction('nichan_dead_origin', 'nichan_dead_origin')
 		);
 	}
 	

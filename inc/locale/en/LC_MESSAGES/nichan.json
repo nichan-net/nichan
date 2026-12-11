@@ -75,6 +75,7 @@
     "Please confirm that you are not a robot (reCAPTCHA).": "Please confirm that you are not a robot (reCAPTCHA).",
     "Wrong captcha. Type the two words from the new picture.": "Wrong captcha. Type the two words from the new picture.",
     "This thread cannot be continued.": "This thread cannot be continued.",
+    "Graduate of": "Graduate of",
     "The file is too big.": "The file is too big.",
     "Write why the ban should be lifted.": "Write why the ban should be lifted.",
     "My settings": "My settings",
@@ -602,6 +603,10 @@
     "reveal": "Show file",
     "missing": "The file could not be loaded.",
     "select": "Choose a file to view."
+  },
+  "fileCount": {
+    "one": "%d file",
+    "other": "%d files"
   },
   "bumpRemaining": {
     "one": "%d post until the bump limit",

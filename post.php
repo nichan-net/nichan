@@ -304,6 +304,9 @@ if (isset($_POST['delete'])) {
 	if ($post['op'] && nichan_board_bot_threads_only($board['uri']) && nichan_api_code('bot_threads_only'))
 		error('На цій дошці нитки створює лише бот.');
 
+	$continues = $post['op'] ? (int)($_POST['nichan_continues'] ?? 0) : 0;
+	if (defined('NICHAN_API') && $continues > 0 && !nichan_can_continue($board['uri'], $continues))
+		nichan_api_fail(409, 'continuation_unavailable', nichan_t('This thread cannot be continued.'));
 
 	$is_tor = nichan_is_tor_request();
 	if ($is_tor) {
@@ -1002,6 +1005,7 @@ if (isset($_POST['delete'])) {
 	
 	// a new thread started with "ОП-мітка" marks its author's replies (kept below, or when a moderator approves it)
 	$post['nichan_opmark'] = $post['op'] && !empty($_POST['nichan_opmark']);
+	$post['nichan_continues'] = $continues;
 	// premoderation (a raid, or switched on in mod.php): the new thread waits for a moderator
 	if ($post['op'] && !$mod && nichan_premod_until($board['uri'])) {
 		list($pending_id, $pending_token) = nichan_premod_add($post);
@@ -1098,8 +1102,7 @@ if (isset($_POST['delete'])) {
 
 	buildThread($post['op'] ? $id : $post['thread']);
 	// "create a continuation" of a thread at the reply limit: the two threads link to each other
-	if ($post['op'] && !empty($_POST['nichan_continues']))
-		nichan_continuation_save($board['uri'], (int)$_POST['nichan_continues'], $id);
+	$continuation_of = $continues > 0 && nichan_continuation_save($board['uri'], $continues, $id) ? $continues : 0;
 
 	// Dead Internet (/dead/): once a bot thread gets enough human replies, move it to /b/ and leave a stub.
 	$revived = !$post['op'] ? nichan_dead_maybe_revive($board['uri'], $post['thread'], $id, $deadLock) : null;
@@ -1123,6 +1126,7 @@ if (isset($_POST['delete'])) {
 			'id' => (int)($revived ? $revived['post'] : $id),
 			'thread' => (int)($revived ? $revived['thread'] : ($post['op'] ? $id : $post['thread'])),
 			'url' => $redirect,
+			'continuation_of' => $continuation_of,
 		);
 		if ($revived)
 			$api_res['revived'] = true;

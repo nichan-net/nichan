@@ -74,6 +74,35 @@ function nichan_dead_source_label($srcBoard) {
 	return '4chan /' . $srcBoard . '/';
 }
 
+// Origin board URI (e.g. "dead") for a thread auto-moved from a Dead Internet board, or null.
+function nichan_dead_origin($boardUri, $threadId, $modifiers = array()) {
+	global $config, $nichan_dead_origin_cache;
+	$boardUri = (string)$boardUri;
+	$threadId = (int)$threadId;
+	if ($boardUri === '' || $threadId <= 0)
+		return null;
+	if (!empty($modifiers['nichan dead_origin'])) {
+		$origin = (string)$modifiers['nichan dead_origin'];
+		if (preg_match('/^' . $config['board_regex'] . '$/uD', $origin))
+			return nichan_board_listed($origin) ? $origin : null;
+	}
+	if (!isset($nichan_dead_origin_cache[$boardUri])) {
+		$nichan_dead_origin_cache[$boardUri] = array();
+		if (nichan_table_engine('nichan_dead_imports') !== null) {
+			$q = prepare('SELECT `revived_thread`, `dest_board` FROM ``nichan_dead_imports`` WHERE `revived_board` = :b AND `revived_thread` IS NOT NULL');
+			$q->bindValue(':b', $boardUri);
+			if ($q->execute()) {
+				foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) {
+					$origin = trim((string)$row['dest_board']);
+					$nichan_dead_origin_cache[$boardUri][(int)$row['revived_thread']] = $origin;
+				}
+			}
+		}
+	}
+	$origin = $nichan_dead_origin_cache[$boardUri][$threadId] ?? null;
+	return $origin !== null && nichan_board_listed($origin) ? $origin : null;
+}
+
 function nichan_dead_parse_banned_words($raw) {
 	$lines = preg_split('/\R/u', (string)$raw);
 	$out = array();
@@ -444,6 +473,10 @@ function nichan_dead_revive_locked($originBoard, $threadId, $targetBoard, array 
 				return isset($ids[$old]) ? '>>' . $ids[$old] : '>>>/' . $originBoard . '/' . $old;
 			}, (string)$r['body_nomarkup']);
 			$plain = nichan_reflag_body($body, $r['ip'], $flagOrigin);
+			if ($id === $threadId) {
+				$plain = preg_replace('@\n?<tinyboard nichan dead_origin>.*?</tinyboard>@us', '', $plain);
+				$plain .= "\n<tinyboard nichan dead_origin>" . $originBoard . '</tinyboard>';
+			}
 			$html = $plain;
 			$cites = markup($html, true);
 			$save->execute(array($html, $plain, $ids[$id])) or error(db_error($save));
@@ -475,6 +508,7 @@ function nichan_dead_revive_locked($originBoard, $threadId, $targetBoard, array 
 		$q->execute(array($targetBoard, $newID, time(), $import)) or error(db_error($q));
 		$pdo->commit();
 		$committed = true;
+		unset($GLOBALS['nichan_dead_origin_cache'][$targetBoard]);
 	} catch (Throwable $e) {
 		error_log('Dead Internet: thread move deferred: ' . $e->getMessage());
 		return null;

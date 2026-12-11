@@ -198,6 +198,10 @@ div.body pre.prettyprint.hljs { padding: 6px 8px; border-radius: 4px; max-width:
 /* a moderator's note under a post; notices at the top of a thread (archive, continuation) */
 .nichan-modnote { color: #d33 !important; font-style: italic; margin-top: 6px; }
 .nichan-thread-note { text-align: center; margin: 8px auto; padding: 6px 10px; max-width: 700px; border: 1px solid rgba(128, 128, 128, .5); border-radius: 4px; }
+.nichan-dead-origin { margin: -0.3em 0 0.45em; }
+.nichan-dead-badge { display: inline-block; padding: 0 6px; font-size: 11px; line-height: 1.5; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .45); background: rgba(128, 128, 128, .14); vertical-align: baseline; }
+.nichan-dead-badge a { font-weight: bold; text-decoration: none; }
+.nichan-dead-badge a:hover { text-decoration: underline; }
 
 /* filter: pictures hidden; "OP posts only" */
 .nichan-hide-img .files, .nichan-hide-img div.file, .nichan-hide-img .post-image { display: none !important; }

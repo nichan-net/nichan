@@ -75,6 +75,7 @@
     "Please confirm that you are not a robot (reCAPTCHA).": "Підтвердіть, що ви не робот (reCAPTCHA).",
     "Wrong captcha. Type the two words from the new picture.": "Неправильна капча. Введіть два слова з нової картинки.",
     "This thread cannot be continued.": "Для цієї нитки продовження недоступне.",
+    "Graduate of": "Випускник",
     "The file is too big.": "Файл завеликий.",
     "Write why the ban should be lifted.": "Напишіть, чому бан варто зняти.",
     "My settings": "Мої налаштування",
@@ -628,6 +629,12 @@
     "reveal": "Показати файл",
     "missing": "Не вдалося завантажити файл.",
     "select": "Виберіть файл для перегляду."
+  },
+  "fileCount": {
+    "one": "%d файл",
+    "few": "%d файли",
+    "many": "%d файлів",
+    "other": "%d файлів"
   },
   "bumpRemaining": {
     "one": "До бампліміту %d допис",

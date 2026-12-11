@@ -91,15 +91,21 @@ function nichan_continuation_forget($uri, array $ids) {
 			buildThread((int)$old);
 }
 
-// A new thread continues $old (a thread at the reply limit that has no continuation yet).
-function nichan_continuation_save($uri, $old, $new) {
+function nichan_can_continue($uri, $old) {
 	global $config;
-	$old = (int)$old;
+	$limit = (int)$config['reply_limit'];
+	if ($old <= 0 || $limit <= 0 || nichan_archived($uri, $old) || nichan_continuation($uri, $old))
+		return false;
 	$query = prepare(sprintf('SELECT COUNT(*) FROM ``posts_%s`` WHERE `thread` = :t', $uri));
 	$query->bindValue(':t', $old, PDO::PARAM_INT);
 	$query->execute() or error(db_error($query));
-	$replies = (int)$query->fetchColumn();
-	if ($replies < max(1, (int)$config['reply_limit']) || nichan_continuation($uri, $old))
+	return (int)$query->fetchColumn() >= $limit;
+}
+
+// A new thread continues $old (a thread at the reply limit that has no continuation yet).
+function nichan_continuation_save($uri, $old, $new) {
+	$old = (int)$old;
+	if (!nichan_can_continue($uri, $old))
 		return false;
 	$query = prepare('INSERT IGNORE INTO ``nichan_continuations`` (`board`, `old`, `new`) VALUES (:b, :o, :n)');
 	$query->bindValue(':b', $uri);
@@ -107,6 +113,8 @@ function nichan_continuation_save($uri, $old, $new) {
 	$query->bindValue(':n', (int)$new, PDO::PARAM_INT);
 	$query->execute() or error(db_error($query));
 	unset($GLOBALS['nichan_continuation_cache'][$uri . ':' . $old]);
+	if ($query->rowCount() === 0)
+		return false;
 	unset($GLOBALS['nichan_continuation_of_cache'][$uri . ':' . (int)$new]);
 	buildThread($old); // the old thread now links to the new one
 	buildThread((int)$new); // and the new one says what it continues (it was built before the link was saved)
@@ -397,6 +405,8 @@ function nichan_premod_approve($id) {
 		nichan_opmark_save($board['uri'], $pid, $row['ip'], isset($post['password']) ? $post['password'] : '');
 	query('UPDATE ``nichan_pending`` SET `thread` = ' . (int)$pid . ' WHERE `id` = ' . (int)$id) or error(db_error());
 	buildThread($pid);
+	if (!empty($post['nichan_continues']))
+		nichan_continuation_save($board['uri'], (int)$post['nichan_continues'], $pid);
 	clean($pid);
 	buildIndex();
 	rebuildThemes('post-thread', $board['uri']);

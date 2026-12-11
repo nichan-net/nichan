@@ -58,6 +58,10 @@
 	{% endif %}
 	{% include 'post/post_controls.html' %}
 	</p>
+	{% set nichan_dead_from = nichan_dead_origin(board.uri, post.id, post.modifiers) %}
+	{% if nichan_dead_from %}
+		<div class="nichan-dead-origin"><span class="nichan-dead-badge">{{ nichan_t('Graduate of')|e }} <a href="{{ config.root }}{{ nichan_dead_from|e }}/">/{{ nichan_dead_from|e }}/</a></span></div>
+	{% endif %}
 	<div class="body">
 		{% endfilter %}{% if index %}{{ post.body|truncate_body(post.link) }}{% else %}{{ post.body }}{% endif %}{% filter remove_whitespace %}
 		{% if post.modifiers['ban message'] %}
@@ -82,11 +86,7 @@
 				{% endif %}
 			{% endif %}
 			{% if post.omitted_images %}
-				{% trans %}
-					1 image reply
-				{% plural post.omitted_images %}
-					{{ count }} image replies
-				{% endtrans %}
+				{{ nichan_file_count(post.omitted_images, config.locale)|e }}
 			{% endif %}&#32;{{ nichan_t('omitted.')|e }} <span class="nichan-expand-prompt">{{ nichan_t('Click Reply to view.')|e }}</span>
 		</span>
 	{% endif %}

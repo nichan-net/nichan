@@ -21,7 +21,7 @@
 		'name': config.nichan_site.name,
 		'alternateName': config.nichan_site.name_en,
 		'url': home_url,
-		'description': (config.nichan_site.tagline ? config.nichan_site.tagline ~ '. ' : '') ~ config.nichan_site.description,
+		'description': config.nichan_site.description,
 		'inLanguage': nichan_language(config.locale)|replace({'_':'-'})
 	}|json_encode|replace({'</': '<\\/'}) }}</script>
 {% endblock %}

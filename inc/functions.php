@@ -2663,7 +2663,10 @@ function buildThread($id, $return = false, $mod = false) {
 		// json api
 		if ($config['api']['enabled'] && !$mod) {
 			$api = new Api();
-			$json = json_encode($api->translateThread($thread));
+			$thread_json = $api->translateThread($thread);
+			$thread_json['posts'][0]['continuation_of'] = nichan_continuation_of($board['uri'], (int)$id);
+			$thread_json['posts'][0]['continuation_to'] = nichan_continuation($board['uri'], (int)$id);
+			$json = json_encode($thread_json);
 			$jsonFilename = $board['dir'] . $config['dir']['res'] . $id . '.json';
 			file_write($jsonFilename, $json);
 		}

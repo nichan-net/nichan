@@ -405,14 +405,20 @@ case 'boards':
 	}
 	// the captcha may depend on the visitor's country: not for shared caches
 	nichan_api_send(200, array('api' => 1, 'site' => array('name' => substr($lang, 0, 2) === 'en' ? $config['nichan_site']['name_en'] : $config['nichan_site']['name'],
-		'closed' => nichan_site_closed() ? nichan_posting_closed_message('site', $lang) : null), 'boards' => $out), 'private, no-cache', true);
+		'closed' => nichan_site_closed() ? nichan_posting_closed_message('site', $lang) : null,
+		'thread_continuations' => true), 'boards' => $out), 'private, no-cache', true);
 
 case 'thread/new':
 	// the thread's replies after a given one (for refreshing a thread the app already shows), in the format of res/<id>.json
 	api_open_board(api_param('board', ''));
 	$thread = (int)api_param('thread', '0');
 	$after = max(0, (int)api_param('after', '0'));
-	$query = prepare(sprintf('SELECT `id`, `sticky`, `locked`, `sage`, `cycle` FROM ``posts_%s`` WHERE `id` = :id AND `thread` IS NULL', $board['uri']));
+	$query = prepare(sprintf('SELECT op.id, op.sticky, op.locked, op.sage, op.cycle,
+		(SELECT c.`old` FROM ``nichan_continuations`` c WHERE c.board = :prev_board AND c.`new` = op.id LIMIT 1) AS continuation_of,
+		(SELECT c.`new` FROM ``nichan_continuations`` c WHERE c.board = :next_board AND c.`old` = op.id) AS continuation_to
+		FROM ``posts_%s`` op WHERE op.id = :id AND op.thread IS NULL', $board['uri']));
+	$query->bindValue(':prev_board', $board['uri']);
+	$query->bindValue(':next_board', $board['uri']);
 	$query->bindValue(':id', $thread, PDO::PARAM_INT);
 	$query->execute() or error(db_error($query));
 	if (!($op = $query->fetch(PDO::FETCH_ASSOC)))
@@ -441,7 +447,8 @@ case 'thread/new':
 	$query->execute() or error(db_error($query));
 	nichan_api_send(200, array(
 		'thread' => array('no' => (int)$op['id'], 'sticky' => (int)$op['sticky'], 'locked' => (int)$op['locked'],
-			'bumplocked' => (int)$op['sage'], 'cyclical' => (int)$op['cycle'], 'replies' => (int)$query->fetchColumn()),
+			'bumplocked' => (int)$op['sage'], 'cyclical' => (int)$op['cycle'], 'replies' => (int)$query->fetchColumn(),
+			'continuation_of' => (int)$op['continuation_of'], 'continuation_to' => (int)$op['continuation_to']),
 		'posts' => $posts,
 		'more' => $more,
 	), 'private, no-cache', $etag !== null ? $etag : true, $modified);
@@ -471,7 +478,7 @@ case 'post':
 	if (isset($in['spoiler_files']) && is_array($in['spoiler_files']))
 		$_POST['spoiler_files'] = $in['spoiler_files'];
 	foreach (array('board', 'thread', 'name', 'email', 'subject', 'body', 'password', 'spoiler', 'no_country', 'user_flag',
-		'nichan_fate', 'nichan_opmark', 'nichan_sticker') as $k)
+		'nichan_fate', 'nichan_opmark', 'nichan_sticker', 'nichan_continues') as $k)
 		if (isset($in[$k]) && is_string($in[$k]) && ($k !== 'thread' || $in[$k] !== ''))
 			$_POST[$k] = $in[$k];
 	foreach (array('captcha_id' => 'nichan_captcha_id', 'captcha' => 'nichan_captcha', 'recaptcha' => 'g-recaptcha-response') as $from => $to)
@@ -481,6 +488,9 @@ case 'post':
 		$_POST['body'] = '';
 	if (isset($_POST['thread']) && !ctype_digit($_POST['thread']))
 		nichan_api_fail(400, 'bad_request', 'thread');
+	if (isset($_POST['nichan_continues']) && (isset($_POST['thread'])
+			|| !ctype_digit($_POST['nichan_continues']) || (int)$_POST['nichan_continues'] <= 0))
+		nichan_api_fail(400, 'bad_request', 'nichan_continues');
 	api_open_board(isset($_POST['board']) ? $_POST['board'] : '');
 	// files: file, file2, file3, file4 (one file each)
 	$files = array();

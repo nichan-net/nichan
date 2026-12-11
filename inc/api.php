@@ -135,6 +135,8 @@ class Api {
 		if ($threadsPage) return $apiPost;
 		$modifiers = $post->modifiers ?? (isset($post->body_nomarkup) ? extract_modifiers($post->body_nomarkup) : array());
 		$apiPost['fate_text'] = nichan_fate_text($modifiers['nichan fate'] ?? null, $this->config['locale']);
+		if (empty($post->thread) && ($deadOrigin = nichan_dead_origin($board['uri'], $post->id, $modifiers)))
+			$apiPost['dead_origin'] = $deadOrigin;
 
 		// Handle country field
 		if (isset($post->body_nomarkup) && $this->config['country_flags']) {
